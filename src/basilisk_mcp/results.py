@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from .errors import NotFound, ValidationError
-from .registry import DERIVED_VARIABLES, MESSAGE_TYPES, RW_MODELS
+from .registry import DERIVED_VARIABLES, MESSAGE_TYPES, RW_MODELS, atmosphere_of
 
 RPM_PER_RADPS = 60.0 / (2.0 * math.pi)
 NEAR_CIRCULAR_ECCENTRICITY = 0.01
@@ -68,6 +68,9 @@ class RunData:
         a = self.arrays
         if variable == "radius_km":
             return (np.linalg.norm(a[f"{rec}__r_BN_N"], axis=1) / 1000.0)[:, None]
+        if variable == "altitude_km":
+            radius_km = self._body_radius_m(rec) / 1000.0
+            return (np.linalg.norm(a[f"{rec}__r_BN_N"], axis=1) / 1000.0 - radius_km)[:, None]
         if variable == "speed_kmps":
             return (np.linalg.norm(a[f"{rec}__v_BN_N"], axis=1) / 1000.0)[:, None]
         if variable in ("raan_deg", "inclination_deg"):
@@ -91,6 +94,18 @@ class RunData:
 
     def unit(self, rec: str, variable: str) -> str:
         return self.variables(rec)[variable]["unit"]
+
+    def _body_radius_m(self, rec: str) -> float:
+        """Equatorial radius of the central body of the spacecraft a recorder observes."""
+        module = self.recorder(rec)["source"].split(".")[0]
+        bodies = self.summary.get("gravity", {})
+        name = self.summary.get("spacecraft_gravity", {}).get(module)
+        if name is None and len(bodies) == 1:
+            name = next(iter(bodies))  # e.g. a simple_nav recorder in a single-body scenario
+        if name is None or name not in bodies:
+            raise ValidationError(f"Cannot tell which central body recorder '{rec}' orbits, so altitude is undefined.",
+                                  "Record the spacecraft state directly (e.g. 'sc.state').")
+        return float(bodies[name]["radius_m"])
 
 
 # --------------------------------------------------------------------------------------
@@ -304,6 +319,10 @@ def analyze_orbit(data: RunData, recorder: str, spec: dict[str, Any]) -> dict[st
         out["relative_energy_drift"] = energy_change
         out["note"] = ("Osculating elements. With point-mass gravity a, e, i, RAAN and argp stay constant; the "
                        "relative energy drift measures integration error.")
+    drag_mod = next((m for m in spec["modules"].values()
+                     if m["type"] == "atmospheric_drag" and m["params"]["attach_to"] == sc), None)
+    if drag_mod is not None:
+        out["drag"] = _drag_summary(spec, sc, drag_mod["params"], el, t, mu, radius)
     if has_j2:
         from .registry import J2_MODELS
 
@@ -320,6 +339,41 @@ def analyze_orbit(data: RunData, recorder: str, spec: dict[str, Any]) -> dict[st
             "arg_periapsis": math.degrees(factor * (2.0 - 2.5 * math.sin(i) ** 2)) * 86400.0,
             "note": "First-order secular rates from mean elements; compare with mean_rate_deg_per_day.",
         }
+    return out
+
+
+def _drag_summary(spec: dict[str, Any], sc: str, p: dict[str, Any], el: dict[str, np.ndarray], t: np.ndarray,
+                  mu: float, radius_m: float) -> dict[str, Any]:
+    """Decay numbers for a spacecraft with atmospheric drag, with the circular-orbit analytic rate for comparison."""
+    mass = float(spec["modules"][sc]["params"]["mass_kg"])
+    cd, area = float(p["drag_coefficient"]), float(p["area_m2"])
+    h_ref, rho_ref, scale = atmosphere_of(p)
+    a = el["semi_major_axis_km"]
+    span_days = (t[-1] - t[0]) / 86400.0 if len(t) > 1 else 0.0
+    b_coeff = cd * area / mass  # [m^2/kg]
+    a0_m = float(a[0]) * 1000.0
+    rho0 = rho_ref * math.exp(-((a0_m - radius_m) / 1000.0 - h_ref) / scale)
+    out: dict[str, Any] = {
+        "drag_coefficient": cd,
+        "area_m2": area,
+        "mass_kg": mass,
+        "ballistic_coefficient_kg_per_m2": mass / (cd * area),
+        "atmosphere": {"reference_altitude_km": h_ref, "reference_density_kgm3": rho_ref, "scale_height_km": scale},
+        "initial_density_kgm3": rho0,
+        "semi_major_axis_change_km": float(a[-1] - a[0]),
+    }
+    if span_days > 0:
+        out["mean_decay_rate_km_per_day"] = float((a[0] - a[-1]) / span_days)
+    if float(np.mean(el["eccentricity"])) < NEAR_CIRCULAR_ECCENTRICITY:
+        # Circular orbit, density held at its initial value: da/dt = -rho * (Cd*A/m) * sqrt(mu*a).
+        rate = rho0 * b_coeff * math.sqrt(mu * a0_m) * 86400.0 / 1000.0
+        out["analytic_decay_rate_km_per_day"] = rate
+        out["note"] = ("The analytic rate assumes a circular orbit and the initial density; the simulated mean rate "
+                       "differs when the orbit decays enough to change density. The atmosphere is static and "
+                       "non-rotating, so treat lifetimes as estimates.")
+    else:
+        out["note"] = ("Eccentric orbit: no simple analytic rate is given. The atmosphere is static and "
+                       "non-rotating, so treat lifetimes as estimates.")
     return out
 
 

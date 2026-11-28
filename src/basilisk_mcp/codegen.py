@@ -29,6 +29,7 @@ from .registry import (
     MODULE_TYPES,
     NAME_RE,
     RW_MODELS,
+    atmosphere_of,
     check_name,
 )
 from .spec import gravity_of, task_dt, wheel_count
@@ -71,6 +72,7 @@ GRAVITY_FACTORY = {
 
 SIM_IMPORTS = {
     "spacecraft": "spacecraft",
+    "atmospheric_drag": "dragDynamicEffector",
     "ext_force_torque": "extForceTorque",
     "simple_nav": "simpleNav",
     "reaction_wheels": "reactionWheelStateEffector",
@@ -134,6 +136,8 @@ def rec_var(name: str) -> str:
 def output_expr(spec, endpoint: str) -> str:
     module, port = endpoint.split(".")
     mtype = spec["modules"][module]["type"]
+    if (mtype, port) == ("atmospheric_drag", "density"):
+        return f"{var(module)}_atmo.envOutMsgs[0]"  # the atmosphere model, not the drag effector
     attr = OUT_ATTR[(mtype, port)]
     return f"{var(module)}_config_msg" if attr is None else f"{var(module)}.{attr}"
 
@@ -190,7 +194,10 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
     if vizard:
         utilities.append("vizSupport")
     w(f"from Basilisk.utilities import {', '.join(utilities)}")
-    sim_mods = sorted({SIM_IMPORTS[t] for t in types_used if t in SIM_IMPORTS})
+    sim_mods = {SIM_IMPORTS[t] for t in types_used if t in SIM_IMPORTS}
+    if "atmospheric_drag" in types_used:
+        sim_mods.add("exponentialAtmosphere")
+    sim_mods = sorted(sim_mods)
     if integrator != "rk4" and "spacecraft" in types_used:
         sim_mods.append("svIntegrators")
     if sim_mods:
@@ -247,8 +254,8 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
             b(f"{v}.setIntegrator({v}_integrator)")
         add_to_task(name, "spacecraft")
 
-    # ---- phase 2: everything else, in insertion order
-    for name, mod in modules.items():
+    # ---- phase 2: everything else in insertion order, gravity first (drag reads its body radius)
+    for name, mod in sorted(modules.items(), key=lambda item: item[1]["type"] != "gravity"):
         t, p, v = mod["type"], mod["params"], var(name)
         if t == "spacecraft":
             continue
@@ -281,6 +288,27 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
             if any(p["force_B_N"]):
                 b(f"{v}.extForce_B = {col(p['force_B_N'])}  # [N]")
             b(f"{var(p['attach_to'])}.addDynamicEffector({v})")
+            add_to_task(name, t)
+        elif t == "atmospheric_drag":
+            h_ref, rho_ref, scale = atmosphere_of(p)
+            sc_var = var(p["attach_to"])
+            g_var = var(gravity_of(spec, p["attach_to"]))
+            b("# exponential atmosphere rho(h) = rho_ref * exp(-(h - h_ref) / H), h from the equatorial radius;")
+            b("# Basilisk's baseDensity is the density at h = 0, so rho_ref is extrapolated down to it.")
+            b(f"{v}_atmo = exponentialAtmosphere.ExponentialAtmosphere()")
+            b(f'{v}_atmo.ModelTag = "{name}_atmosphere"')
+            b(f"{v}_atmo.planetRadius = {g_var}_body.radEquator  # [m]")
+            b(f"{v}_atmo.scaleHeight = {num(scale * 1000.0)}  # [m]")
+            b(f"{v}_atmo.baseDensity = {num(rho_ref)} * np.exp({num(h_ref * 1000.0)} / "
+              f"{num(scale * 1000.0)})  # [kg/m^3]")
+            b(f"{v} = dragDynamicEffector.DragDynamicEffector()")
+            b(f'{v}.ModelTag = "{name}"')
+            b(f"{v}.coreParams.projectedArea = {num(p['area_m2'])}  # [m^2]")
+            b(f"{v}.coreParams.dragCoeff = {num(p['drag_coefficient'])}  # [-]")
+            b(f"{sc_var}.addDynamicEffector({v})")
+            b(f"{v}_atmo.addSpacecraftToModel({sc_var}.scStateOutMsg)")
+            b(f"{v}.atmoDensInMsg.subscribeTo({v}_atmo.envOutMsgs[0])")
+            b(f'sim.AddModelToTask("dynamicsTask", {v}_atmo, {int(MODULE_TYPES[t].priority) + 2})')
             add_to_task(name, t)
         elif t == "simple_nav":
             b(f"{v} = simpleNav.SimpleNav()")

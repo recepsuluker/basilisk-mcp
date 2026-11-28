@@ -276,6 +276,24 @@ def validate_spec(spec, settings: Settings, duration_s: float | None = None) -> 
                 problems.append(f"Spacecraft '{name}' has several reaction wheel clusters ({clusters}); "
                                 "put all wheels in one cluster.")
 
+    # Atmospheric drag: one drag module per spacecraft, Earth only.
+    for name, mod in modules.items():
+        if mod["type"] != "atmospheric_drag":
+            continue
+        sc = mod["params"]["attach_to"]
+        if sc not in modules or modules[sc]["type"] != "spacecraft":
+            continue  # reported by the reference check above
+        others = [n for n, m in modules.items()
+                  if m["type"] == "atmospheric_drag" and m["params"]["attach_to"] == sc]
+        if len(others) > 1:
+            problems.append(f"Spacecraft '{sc}' has several atmospheric_drag modules ({others}); use one.")
+        grav = gravity_of(spec, sc)
+        if grav is None:
+            problems.append(f"{name}: spacecraft '{sc}' needs a 'gravity' module (central_body 'earth') for drag.")
+        elif modules[grav]["params"]["central_body"] != "earth":
+            problems.append(f"{name}: the atmosphere model supports Earth only, but '{sc}' orbits "
+                            f"{modules[grav]['params']['central_body']}.")
+
     # Orbits must stay above the central body surface.
     for name, mod in modules.items():
         if mod["type"] != "spacecraft" or mod["params"].get("orbit") is None:

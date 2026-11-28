@@ -290,6 +290,10 @@ MESSAGE_TYPES: dict[str, dict[str, Variable]] = {
         "motorTorque": Variable(None, "N*m", "reaction wheel motor torques"),
     },
     "RWArrayConfigMsg": {},  # configuration only, not recordable
+    "AtmoPropsMsg": {
+        "neutralDensity": Variable(1, "kg/m^3", "atmospheric mass density at the spacecraft"),
+        "localTemp": Variable(1, "K", "local atmospheric temperature (constant in the exponential model)"),
+    },
 }
 
 #: Server-side derived variables available in query/plot/compare, per message type.
@@ -301,9 +305,11 @@ DERIVED_VARIABLES: dict[str, dict[str, Variable]] = {
         "rate_norm_degps": Variable(1, "deg/s", "norm of omega_BN_B"),
         "raan_deg": Variable(1, "deg", "right ascension of the ascending node (unwrapped, from r x v)"),
         "inclination_deg": Variable(1, "deg", "orbit inclination (from r x v)"),
+        "altitude_km": Variable(1, "km", "height above the central body's equatorial radius"),
     },
     "NavTransMsg": {
         "radius_km": Variable(1, "km", "distance from the central body center"),
+        "altitude_km": Variable(1, "km", "height above the central body's equatorial radius"),
         "speed_kmps": Variable(1, "km/s", "inertial speed"),
         "raan_deg": Variable(1, "deg", "right ascension of the ascending node (unwrapped, from r x v)"),
         "inclination_deg": Variable(1, "deg", "orbit inclination (from r x v)"),
@@ -404,6 +410,32 @@ class ModuleType:
             if speeds and len(speeds) != len(p["spin_axes_B"]):
                 raise ValidationError(
                     f"initial_speeds_rpm has {len(speeds)} entries but there are {len(p['spin_axes_B'])} wheels.")
+        if self.name == "atmospheric_drag":
+            custom = [k for k in ("reference_altitude_km", "reference_density_kgm3", "scale_height_km")
+                      if p.get(k) is not None]
+            if p.get("table_altitude_km") is not None:
+                if p["table_altitude_km"] not in ATMOSPHERE_TABLE:
+                    raise ValidationError(
+                        f"table_altitude_km={p['table_altitude_km']} is not a table row.",
+                        f"Rows (km): {sorted(ATMOSPHERE_TABLE)}. Or set table_altitude_km to null and give "
+                        "reference_altitude_km, reference_density_kgm3 and scale_height_km.")
+                if custom:
+                    raise ValidationError(
+                        f"Use either table_altitude_km or the custom atmosphere ({custom}), not both.",
+                        "Set table_altitude_km to null to use a custom atmosphere.")
+            else:
+                missing = [k for k in ("reference_altitude_km", "reference_density_kgm3", "scale_height_km")
+                           if p.get(k) is None]
+                if missing:
+                    raise ValidationError(
+                        f"A custom atmosphere needs {missing}.",
+                        "Give all three of reference_altitude_km, reference_density_kgm3, scale_height_km, "
+                        "or set table_altitude_km to one of the table rows.")
+                if p["reference_altitude_km"] / p["scale_height_km"] > MAX_ALTITUDE_OVER_SCALE_HEIGHT:
+                    raise ValidationError(
+                        "reference_altitude_km / scale_height_km is too large "
+                        f"(limit {MAX_ALTITUDE_OVER_SCALE_HEIGHT}).",
+                        "Use a reference altitude closer to the orbit or a larger scale height.")
         if self.name == "mrp_feedback" and p["Ki"] is not None and 0 <= p["Ki"] < 1e-12:
             raise ValidationError("Ki must be negative (integral feedback off) or positive.")
 
@@ -426,6 +458,37 @@ RW_MODELS: dict[str, dict[str, Any]] = {
     "Honeywell_HR14": {"max_momentum_Nms": (25.0, 50.0, 75.0), "max_torque_Nm": 0.2, "max_speed_rpm": 6000.0},
     "Honeywell_HR12": {"max_momentum_Nms": (12.0, 25.0, 50.0), "max_torque_Nm": 0.2, "max_speed_rpm": 6000.0},
 }
+
+#: Exponential atmosphere bands for Earth: base altitude [km] -> (reference density [kg/m^3], scale height [km]).
+#: Values as tabulated in Table 1 of arXiv:1610.02156, which takes them from Vallado's exponential model.
+#: Each row is a local fit around its base altitude, so use the row nearest the orbit you study.
+#: Real density varies by an order of magnitude with solar activity; this is a mean, static model.
+ATMOSPHERE_TABLE: dict[float, tuple[float, float]] = {
+    200.0: (2.784e-10, 37.105),
+    250.0: (7.248e-11, 45.546),
+    300.0: (2.418e-11, 53.628),
+    350.0: (9.518e-12, 53.298),
+    400.0: (3.725e-12, 58.515),
+    450.0: (1.585e-12, 60.828),
+    500.0: (6.967e-13, 63.822),
+    600.0: (1.454e-13, 71.835),
+    700.0: (3.614e-14, 88.667),
+    800.0: (1.170e-14, 124.64),
+    900.0: (5.245e-15, 181.05),
+    1000.0: (3.019e-15, 268.00),
+}
+
+#: Largest allowed reference_altitude / scale_height ratio: keeps exp() of it finite and sane.
+MAX_ALTITUDE_OVER_SCALE_HEIGHT = 60.0
+
+
+def atmosphere_of(p: dict[str, Any]) -> tuple[float, float, float]:
+    """Return (reference altitude [km], reference density [kg/m^3], scale height [km]) of an atmospheric_drag module."""
+    if p.get("table_altitude_km") is not None:
+        rho, scale = ATMOSPHERE_TABLE[p["table_altitude_km"]]
+        return p["table_altitude_km"], rho, scale
+    return p["reference_altitude_km"], p["reference_density_kgm3"], p["scale_height_km"]
+
 
 INTEGRATORS = {
     "rk4": "svIntegratorRK4",
@@ -517,6 +580,43 @@ _register(ModuleType(
         "attach_to": Param("ref", "Spacecraft module to attach to.", required=True, ref_type="spacecraft"),
     },
     inputs={"cmd_torque": Port("CmdTorqueBodyMsg", "commanded body torque (optional)")},
+    priority=90,
+))
+
+_register(ModuleType(
+    name="atmospheric_drag",
+    summary="Cannonball atmospheric drag from an exponential Earth atmosphere.",
+    description=(
+        "Basilisk ExponentialAtmosphere plus DragDynamicEffector on one spacecraft: F = -1/2 rho Cd A v^2 "
+        "v_hat with constant projected area A (attitude independent) and v the inertial velocity (the "
+        "atmosphere is treated as non-rotating, no wind). Earth only. The density follows "
+        "rho(h) = rho_ref * exp(-(h - h_ref) / H) with h measured from the equatorial radius. Choose a "
+        "'table_altitude_km' row (Vallado exponential model, a local fit near that altitude), or set it to null "
+        "and give your own reference altitude, density and scale height. It is a mean static atmosphere: real "
+        "density changes by an order of magnitude with solar activity, so treat lifetimes as estimates. Records "
+        "the density seen by the spacecraft on its 'density' output."
+    ),
+    category="dynamics",
+    basilisk_class="Basilisk.simulation.dragDynamicEffector.DragDynamicEffector",
+    params={
+        "drag_coefficient": Param("float", "Drag coefficient Cd (about 2.2 for a compact satellite).", "-",
+                                  default=2.2, minimum=0.0, exclusive_minimum=True, maximum=10.0),
+        "area_m2": Param("float", "Projected cross-section area facing the flow (constant).", "m^2",
+                         default=1.0, minimum=0.0, exclusive_minimum=True, maximum=1e5),
+        "table_altitude_km": Param("float", "Base altitude of a Vallado exponential atmosphere row "
+                                   "(200, 250, ..., 500, 600, ..., 1000); null for a custom atmosphere.", "km",
+                                   default=400.0, nullable=True, minimum=0.0, maximum=1e4),
+        "reference_altitude_km": Param("float", "Custom atmosphere: reference altitude.", "km",
+                                       nullable=True, minimum=0.0, maximum=2000.0),
+        "reference_density_kgm3": Param("float", "Custom atmosphere: density at the reference altitude.",
+                                        "kg/m^3", nullable=True, minimum=0.0, exclusive_minimum=True,
+                                        maximum=2.0),
+        "scale_height_km": Param("float", "Custom atmosphere: density scale height.", "km", nullable=True,
+                                 minimum=0.0, exclusive_minimum=True, maximum=1000.0),
+        "attach_to": Param("ref", "Spacecraft module that feels the drag (needs an Earth gravity module).",
+                           required=True, ref_type="spacecraft"),
+    },
+    outputs={"density": Port("AtmoPropsMsg", "atmospheric density at the spacecraft")},
     priority=90,
 ))
 

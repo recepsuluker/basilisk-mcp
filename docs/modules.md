@@ -9,6 +9,7 @@ Every module type the server can place in a session. Parameters use SI units; th
 | [`spacecraft`](#spacecraft) | dynamics | `Basilisk.simulation.spacecraft.Spacecraft` | Rigid spacecraft hub with initial orbit and attitude. |
 | [`gravity`](#gravity) | dynamics | `Basilisk.utilities.simIncludeGravBody.gravBodyFactory` | Central-body gravity (point mass, optional J2) attached to spacecraft. |
 | [`ext_force_torque`](#ext-force-torque) | dynamics | `Basilisk.simulation.extForceTorque.ExtForceTorque` | External body torque/force: constant values plus an optional commanded torque. |
+| [`atmospheric_drag`](#atmospheric-drag) | dynamics | `Basilisk.simulation.dragDynamicEffector.DragDynamicEffector` | Cannonball atmospheric drag from an exponential Earth atmosphere. |
 | [`simple_nav`](#simple-nav) | dynamics | `Basilisk.simulation.simpleNav.SimpleNav` | Ideal navigation sensor: outputs attitude and translational navigation messages. |
 | [`reaction_wheels`](#reaction-wheels) | dynamics | `Basilisk.simulation.reactionWheelStateEffector.ReactionWheelStateEffector` | Cluster of reaction wheels (Honeywell HR12/HR14/HR16) attached to a spacecraft. |
 | [`inertial3d`](#inertial3d) | fsw | `Basilisk.fswAlgorithms.inertial3D.inertial3D` | Inertial pointing reference attitude. |
@@ -76,6 +77,26 @@ Category: **dynamics** task · Basilisk: `Basilisk.simulation.extForceTorque.Ext
 **Inputs**
 
 * `ext_force_torque.cmd_torque` ← `CmdTorqueBodyMsg`: commanded body torque (optional)
+
+## atmospheric-drag
+
+Basilisk ExponentialAtmosphere plus DragDynamicEffector on one spacecraft: F = -1/2 rho Cd A v^2 v_hat with constant projected area A (attitude independent) and v the inertial velocity (the atmosphere is treated as non-rotating, no wind). Earth only. The density follows rho(h) = rho_ref * exp(-(h - h_ref) / H) with h measured from the equatorial radius. Choose a 'table_altitude_km' row (Vallado exponential model, a local fit near that altitude), or set it to null and give your own reference altitude, density and scale height. It is a mean static atmosphere: real density changes by an order of magnitude with solar activity, so treat lifetimes as estimates. Records the density seen by the spacecraft on its 'density' output.
+
+Category: **dynamics** task · Basilisk: `Basilisk.simulation.dragDynamicEffector.DragDynamicEffector`
+
+| Parameter | Kind | Unit | Default | Constraints | Description |
+|---|---|---|---|---|---|
+| `drag_coefficient` | float | - | `2.2` | > 0; <= 10 | Drag coefficient Cd (about 2.2 for a compact satellite). |
+| `area_m2` | float | m^2 | `1.0` | > 0; <= 100000 | Projected cross-section area facing the flow (constant). |
+| `table_altitude_km` | float | km | `400.0` | optional; >= 0; <= 10000 | Base altitude of a Vallado exponential atmosphere row (200, 250, ..., 500, 600, ..., 1000); null for a custom atmosphere. |
+| `reference_altitude_km` | float | km |  | optional; >= 0; <= 2000 | Custom atmosphere: reference altitude. |
+| `reference_density_kgm3` | float | kg/m^3 |  | optional; > 0; <= 2 | Custom atmosphere: density at the reference altitude. |
+| `scale_height_km` | float | km |  | optional; > 0; <= 1000 | Custom atmosphere: density scale height. |
+| `attach_to` | ref | - |  | required; names a `spacecraft` | Spacecraft module that feels the drag (needs an Earth gravity module). |
+
+**Outputs**
+
+* `atmospheric_drag.density` → `AtmoPropsMsg`: atmospheric density at the spacecraft
 
 ## simple-nav
 
@@ -225,12 +246,14 @@ Raw variables come from the Basilisk message. Derived variables are computed by 
 | `SCStatesMsg` | `rate_norm_degps` | deg/s | yes | norm of omega_BN_B |
 | `SCStatesMsg` | `raan_deg` | deg | yes | right ascension of the ascending node (unwrapped, from r x v) |
 | `SCStatesMsg` | `inclination_deg` | deg | yes | orbit inclination (from r x v) |
+| `SCStatesMsg` | `altitude_km` | km | yes | height above the central body's equatorial radius |
 | `NavAttMsg` | `sigma_BN` | - | | estimated attitude MRP |
 | `NavAttMsg` | `omega_BN_B` | rad/s | | estimated body rate |
 | `NavAttMsg` | `vehSunPntBdy` | - | | sun direction in body frame |
 | `NavTransMsg` | `r_BN_N` | m | | estimated inertial position |
 | `NavTransMsg` | `v_BN_N` | m/s | | estimated inertial velocity |
 | `NavTransMsg` | `radius_km` | km | yes | distance from the central body center |
+| `NavTransMsg` | `altitude_km` | km | yes | height above the central body's equatorial radius |
 | `NavTransMsg` | `speed_kmps` | km/s | yes | inertial speed |
 | `NavTransMsg` | `raan_deg` | deg | yes | right ascension of the ascending node (unwrapped, from r x v) |
 | `NavTransMsg` | `inclination_deg` | deg | yes | orbit inclination (from r x v) |
@@ -248,3 +271,5 @@ Raw variables come from the Basilisk message. Derived variables are computed by 
 | `RWSpeedMsg` | `wheelSpeeds` | rad/s | | reaction wheel speeds |
 | `RWSpeedMsg` | `wheel_speeds_rpm` | rpm | yes | reaction wheel speeds |
 | `ArrayMotorTorqueMsg` | `motorTorque` | N*m | | reaction wheel motor torques |
+| `AtmoPropsMsg` | `neutralDensity` | kg/m^3 | | atmospheric mass density at the spacecraft |
+| `AtmoPropsMsg` | `localTemp` | K | | local atmospheric temperature (constant in the exponential model) |
