@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.25", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "basilisk-mcp"
 version = "0.5.0"
 description = "Model Context Protocol (MCP) server for the Basilisk astrodynamics simulation framework"
-readme = "README.md"
+dynamic = ["readme"]
 license = "ISC"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -42,6 +42,28 @@ basilisk-mcp = "basilisk_mcp.cli:main"
 Homepage = "https://github.com/recepsuluker/basilisk-mcp"
 Issues = "https://github.com/recepsuluker/basilisk-mcp/issues"
 Basilisk = "https://github.com/AVSLab/basilisk"
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+# PyPI cannot resolve relative paths, so point images and links at the repository.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src=")(docs/images/)'
+replacement = '\1https://raw.githubusercontent.com/recepsuluker/basilisk-mcp/main/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(((?:docs|examples)/[^)]*|SECURITY\.md|CONTRIBUTING\.md|LICENSE)\)'
+replacement = '](https://github.com/recepsuluker/basilisk-mcp/blob/main/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'href="LICENSE"'
+replacement = 'href="https://github.com/recepsuluker/basilisk-mcp/blob/main/LICENSE"'
+
+[tool.hatch.build.targets.sdist]
+exclude = ["docs/images", "tools/visuals", ".github", "PLAN.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/basilisk_mcp"]

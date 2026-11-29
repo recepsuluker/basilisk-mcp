@@ -51,7 +51,7 @@ plot, Vizard open on your screen, and, if you ask, the exact Python script it ra
 
 ## Get started in 5 minutes
 
-You need **Python 3.11+**, **Git** and the **[Claude desktop app](https://claude.ai/download)**.
+You need **Python 3.11+** and the **[Claude desktop app](https://claude.ai/download)**.
 Basilisk itself is installed automatically from PyPI (`bsk`); nothing has to be compiled.
 
 **1. Install**
@@ -60,14 +60,11 @@ Basilisk itself is installed automatically from PyPI (`bsk`); nothing has to be 
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-winget install Python.Python.3.12     # skip if you already have Python 3.11+
-winget install Git.Git                # skip if you already have Git; then reopen PowerShell
-cd $HOME
-git clone https://github.com/recepsuluker/basilisk-mcp.git
-cd basilisk-mcp
-py -3.12 -m venv .venv
-.venv\Scripts\python -m pip install -e ".[basilisk]"
-.venv\Scripts\basilisk-mcp doctor
+winget install Python.Python.3.12     # skip if you already have Python 3.11+; then reopen PowerShell
+py -3.12 -m pip install pipx
+py -3.12 -m pipx ensurepath           # then reopen PowerShell
+pipx install "basilisk-mcp[basilisk]"
+basilisk-mcp doctor
 ```
 </details>
 
@@ -75,13 +72,15 @@ py -3.12 -m venv .venv
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone https://github.com/recepsuluker/basilisk-mcp.git
-cd basilisk-mcp
-python3 -m venv .venv
-.venv/bin/python -m pip install -e ".[basilisk]"
-.venv/bin/basilisk-mcp doctor
+python3 -m pip install --user pipx && python3 -m pipx ensurepath   # then reopen the terminal
+pipx install "basilisk-mcp[basilisk]"
+basilisk-mcp doctor
 ```
 </details>
+
+Plain `pip install "basilisk-mcp[basilisk]"` works too, ideally inside a virtual
+environment. To work on the code instead, clone the repository and run
+`pip install -e ".[dev]"`.
 
 `doctor` checks that Basilisk imports and runs a short orbit simulation. Every line
 should say `[ok]`.
@@ -89,7 +88,7 @@ should say `[ok]`.
 **2. Connect it to Claude**
 
 ```powershell
-.venv\Scripts\basilisk-mcp install-claude --vizard-auto-open     # macOS/Linux: .venv/bin/basilisk-mcp …
+basilisk-mcp install-claude --vizard-auto-open
 ```
 
 This adds the server to Claude Desktop's configuration, keeps your other servers and
