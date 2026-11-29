@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 — 2026-11-29
+
+* New module `atmospheric_drag`: Basilisk's ExponentialAtmosphere plus DragDynamicEffector (cannonball drag, Earth).
+  Density comes from Vallado's exponential model (rows for 200–1000 km, as tabulated in arXiv:1610.02156) or from a
+  custom reference altitude, density and scale height. The density seen by the spacecraft is recordable
+  (`drag.density`).
+* New module `impulsive_maneuvers`: delta-v burns at fixed times in [prograde, radial, normal] components, applied
+  between simulation segments as in Basilisk's `scenarioOrbitManeuver`; optional rocket-equation propellant estimate.
+* New tool `plan_hohmann`: delta-v, transfer time and ready-to-use burn parameters.
+* New templates `hohmann_transfer` (400 → 800 km, about 217 m/s) and `drag_decay` (400 km, about 0.5 km/day).
+* Orbit analysis reports a `drag` section (simulated vs. circular-orbit decay rate) and a `maneuvers` section (burns,
+  total delta-v, propellant). New derived variable `altitude_km`. The one-click summary prints both.
+* Validation against theory: Hohmann final orbit radius within 1 mm of the target (e = 1e-5); drag decay within 0.5 %
+  of da/dt = -rho (Cd A/m) sqrt(mu a).
+* Fix: bounds (`minimum`/`maximum`) of list-of-vector parameters were not enforced.
+* Fix: an empty maneuver module no longer changes how a run is executed.
+
 ## 0.4.0 — 2026-11-20
 
 * `basilisk-mcp install-claude`: adds the server to Claude Desktop's configuration (Windows, including the

@@ -191,6 +191,10 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
         utilities.append("simIncludeGravBody")
     if "reaction_wheels" in types_used:
         utilities.append("simIncludeRW")
+    maneuvers = [(n, m) for n, m in modules.items()
+                 if m["type"] == "impulsive_maneuvers" and m["params"]["burn_times_s"]]
+    if maneuvers:
+        utilities.append("simHelpers")
     if vizard:
         utilities.append("vizSupport")
     w(f"from Basilisk.utilities import {', '.join(utilities)}")
@@ -310,6 +314,8 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
             b(f"{v}.atmoDensInMsg.subscribeTo({v}_atmo.envOutMsgs[0])")
             b(f'sim.AddModelToTask("dynamicsTask", {v}_atmo, {int(MODULE_TYPES[t].priority) + 2})')
             add_to_task(name, t)
+        elif t == "impulsive_maneuvers":
+            b(f"# {len(p['burn_times_s'])} burn(s) on '{p['attach_to']}', applied between simulation segments (see run)")
         elif t == "simple_nav":
             b(f"{v} = simpleNav.SimpleNav()")
             b(f'{v}.ModelTag = "{name}"')
@@ -455,6 +461,38 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
     w("    # --- run")
     w("    start = time.perf_counter()")
     w("    sim.InitializeSimulation()")
+    if maneuvers:
+        schedule = []
+        for _mname, mod in maneuvers:
+            sc = mod["params"]["attach_to"]
+            for t_burn, dv in zip(mod["params"]["burn_times_s"], mod["params"]["burn_dv_prn_mps"], strict=True):
+                schedule.append((t_burn, sc, dv))
+        schedule.sort(key=lambda item: item[0])
+        for sc in sorted({sc for _t, sc, _dv in schedule}):
+            w(f"    {var(sc)}_pos_state = {var(sc)}.dynManager.getStateObject({var(sc)}.hub.nameOfHubPosition)")
+            w(f"    {var(sc)}_vel_state = {var(sc)}.dynManager.getStateObject({var(sc)}.hub.nameOfHubVelocity)")
+        w("    # (time [s], spacecraft, position state, velocity state, delta-v [prograde, radial, normal] in m/s)")
+        w("    burn_schedule = [")
+        for t_burn, sc, dv in schedule:
+            w(f'        ({num(t_burn)}, "{sc}", {var(sc)}_pos_state, {var(sc)}_vel_state, {row(dv)}),')
+        w("    ]")
+        w("    maneuver_log = []")
+        w("    for t_burn, sc_name, pos_state, vel_state, dv_prn in burn_schedule:")
+        w("        sim.ConfigureStopTime(macros.sec2nano(t_burn))")
+        w("        sim.ExecuteSimulation()")
+        w("        r = simHelpers.EigenVector3d2np(pos_state.getState())")
+        w("        v = simHelpers.EigenVector3d2np(vel_state.getState())")
+        w("        r_hat = r / np.linalg.norm(r)")
+        w("        h_hat = np.cross(r, v)")
+        w("        h_hat = h_hat / np.linalg.norm(h_hat)")
+        w("        v_hat = v / np.linalg.norm(v)")
+        w("        dv = dv_prn[0] * v_hat + dv_prn[1] * r_hat + dv_prn[2] * h_hat")
+        w("        vel_state.setState(v + dv)")
+        w("        maneuver_log.append({")
+        w('            "spacecraft": sc_name, "time_s": t_burn, "dv_prn_mps": list(dv_prn),')
+        w('            "dv_mps": float(np.linalg.norm(dv)), "speed_before_mps": float(np.linalg.norm(v)),')
+        w('            "speed_after_mps": float(np.linalg.norm(v + dv)),')
+        w("        })")
     w("    sim.ConfigureStopTime(macros.sec2nano(DURATION_S))")
     w("    sim.ExecuteSimulation()")
     w("    wall_time_s = time.perf_counter() - start")
@@ -478,6 +516,8 @@ def generate_script(spec: dict[str, Any], duration_s: float, *, session_id: str 
     w('        "gravity": gravity_info,')
     sc_grav = {n: gravity_of(spec, n) for n, m in modules.items() if m["type"] == "spacecraft"}
     w(f'        "spacecraft_gravity": {sc_grav!r},')
+    if maneuvers:
+        w('        "maneuvers": maneuver_log,')
     if vizard:
         w('        "vizard_file": vizard_file.name if vizard_file is not None else None,')
     w('        "recorders": recorders,')

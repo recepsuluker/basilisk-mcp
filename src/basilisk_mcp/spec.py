@@ -294,6 +294,27 @@ def validate_spec(spec, settings: Settings, duration_s: float | None = None) -> 
             problems.append(f"{name}: the atmosphere model supports Earth only, but '{sc}' orbits "
                             f"{modules[grav]['params']['central_body']}.")
 
+    # Impulsive maneuvers: one module per spacecraft, burns on the dynamics time grid and inside the run.
+    for name, mod in modules.items():
+        if mod["type"] != "impulsive_maneuvers":
+            continue
+        sc = mod["params"]["attach_to"]
+        if sc not in modules or modules[sc]["type"] != "spacecraft":
+            continue
+        others = [n for n, m in modules.items()
+                  if m["type"] == "impulsive_maneuvers" and m["params"]["attach_to"] == sc]
+        if len(others) > 1:
+            problems.append(f"Spacecraft '{sc}' has several impulsive_maneuvers modules ({others}); use one.")
+        dt = spec["simulation"]["dt_s"]
+        for i, t_burn in enumerate(mod["params"]["burn_times_s"]):
+            ratio = t_burn / dt
+            if abs(ratio - round(ratio)) > 1e-6:
+                problems.append(f"{name}: burn {i + 1} at t={t_burn} s is not a multiple of the dynamics step "
+                                f"dt_s={dt} s.")
+            if duration_s is not None and isinstance(duration_s, (int, float)) and t_burn >= duration_s:
+                problems.append(f"{name}: burn {i + 1} at t={t_burn} s is not before the end of the run "
+                                f"({duration_s} s).")
+
     # Orbits must stay above the central body surface.
     for name, mod in modules.items():
         if mod["type"] != "spacecraft" or mod["params"].get("orbit") is None:

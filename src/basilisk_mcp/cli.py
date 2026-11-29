@@ -165,11 +165,23 @@ def _summarize(manager, session_id: str, run_id: str) -> list[str]:
             except BskMcpError:  # e.g. no gravity attached: nothing to summarize
                 continue
             raan = o["elements"]["raan_deg"].get("mean_rate_deg_per_day")
-            if o["time_span_s"] < 3 * o["orbital_period_s"]:
-                raan = None  # a mean rate from less than three orbits is dominated by short-period terms
+            if o["time_span_s"] < 3 * o["orbital_period_s"] or (raan is not None and abs(raan) < 1e-3):
+                raan = None  # short spans are dominated by short-period terms; ~0 means no J2 drift to report
             lines.append(f"  orbit           period {o['orbital_period_s'] / 60:.2f} min, altitude "
                          f"{o['periapsis_altitude_km']:.1f}-{o['apoapsis_altitude_km']:.1f} km"
                          + (f", RAAN rate {raan:.4f} deg/day" if raan is not None else ""))
+            if "maneuvers" in o:
+                m = o["maneuvers"]
+                text = f"{m['burn_count']} burn(s), total delta-v {m['total_dv_mps']:.1f} m/s"
+                if "propellant_estimate" in m:
+                    text += f", about {m['propellant_estimate']['propellant_kg']:.1f} kg propellant"
+                lines.append(f"  maneuvers       {text}")
+            if "drag" in o:
+                d = o["drag"]
+                rate = d.get("mean_decay_rate_km_per_day")
+                if rate is not None:
+                    lines.append(f"  drag            semi-major axis falls {rate:.3f} km/day "
+                                 f"(circular-orbit theory: {d.get('analytic_decay_rate_km_per_day', float('nan')):.3f})")
         elif meta["msg_type"] == "RWSpeedMsg":
             rpm = data.get(rec, "wheel_speeds_rpm")
             lines.append(f"  wheels          peak speed {abs(rpm).max():.0f} rpm")

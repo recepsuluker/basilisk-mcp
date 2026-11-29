@@ -10,6 +10,7 @@ Every module type the server can place in a session. Parameters use SI units; th
 | [`gravity`](#gravity) | dynamics | `Basilisk.utilities.simIncludeGravBody.gravBodyFactory` | Central-body gravity (point mass, optional J2) attached to spacecraft. |
 | [`ext_force_torque`](#ext-force-torque) | dynamics | `Basilisk.simulation.extForceTorque.ExtForceTorque` | External body torque/force: constant values plus an optional commanded torque. |
 | [`atmospheric_drag`](#atmospheric-drag) | dynamics | `Basilisk.simulation.dragDynamicEffector.DragDynamicEffector` | Cannonball atmospheric drag from an exponential Earth atmosphere. |
+| [`impulsive_maneuvers`](#impulsive-maneuvers) | dynamics | `Basilisk.simulation.spacecraft.Spacecraft` | Instantaneous velocity changes (burns) at fixed times, e.g. a Hohmann transfer. |
 | [`simple_nav`](#simple-nav) | dynamics | `Basilisk.simulation.simpleNav.SimpleNav` | Ideal navigation sensor: outputs attitude and translational navigation messages. |
 | [`reaction_wheels`](#reaction-wheels) | dynamics | `Basilisk.simulation.reactionWheelStateEffector.ReactionWheelStateEffector` | Cluster of reaction wheels (Honeywell HR12/HR14/HR16) attached to a spacecraft. |
 | [`inertial3d`](#inertial3d) | fsw | `Basilisk.fswAlgorithms.inertial3D.inertial3D` | Inertial pointing reference attitude. |
@@ -97,6 +98,19 @@ Category: **dynamics** task · Basilisk: `Basilisk.simulation.dragDynamicEffecto
 **Outputs**
 
 * `atmospheric_drag.density` → `AtmoPropsMsg`: atmospheric density at the spacecraft
+
+## impulsive-maneuvers
+
+Applies instantaneous delta-v at the listed times by stopping the simulation, changing the spacecraft velocity and continuing (the method of Basilisk's scenarioOrbitManeuver). Each burn is a vector [prograde, radial, normal] in m/s: prograde along the inertial velocity, radial along the position vector (outward), normal along r x v (the orbit normal). For a circular orbit these are orthogonal. Burn times must be multiples of the dynamics step. Mass is not reduced: with 'isp_s' set, the analysis adds a rocket-equation propellant estimate. The sizes of the burns are executed exactly; the summary lists what was applied. Use the plan_hohmann tool to compute transfer burns.
+
+Category: **dynamics** task · Basilisk: `Basilisk.simulation.spacecraft.Spacecraft`
+
+| Parameter | Kind | Unit | Default | Constraints | Description |
+|---|---|---|---|---|---|
+| `burn_times_s` | float_list | s |  | > 0; <= 1e+09; 0..50 items | Burn times after the start of the run (> 0), strictly increasing. |
+| `burn_dv_prn_mps` | vec3_list | m/s |  | >= -10000; <= 10000; 0..50 items | Delta-v of each burn as [prograde, radial, normal]. |
+| `isp_s` | float | s |  | optional; > 0; <= 100000 | Specific impulse for the propellant estimate (null: none). |
+| `attach_to` | ref | - |  | required; names a `spacecraft` | Spacecraft module that performs the burns. |
 
 ## simple-nav
 

@@ -18,6 +18,7 @@ since you read it, the call fails with `CONFLICT` instead of overwriting.
 | `list_module_types` | – | module types with their input/output ports |
 | `describe_module_type` | `module_type` | parameters (kind, unit, default, bounds), ports, recordable variables |
 | `list_templates` | – | ready-made scenarios with their Basilisk example and suggested duration |
+| `plan_hohmann` | `central_body`, `from_altitude_km`, `to_altitude_km`, `start_time_s`, `dt_s=10` | two-burn transfer between circular orbits: delta-v, transfer time and the `burn_times_s` / `burn_dv_prn_mps` to give an `impulsive_maneuvers` module; runs nothing |
 
 ## Sessions
 

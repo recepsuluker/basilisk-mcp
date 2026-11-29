@@ -134,10 +134,10 @@ Put these behind desktop shortcuts and each scenario is a double-click:
 
 | | |
 |---|---|
-| **27 MCP tools** | create and edit scenarios, run, analyze (orbit, attitude, actuators), query, plot, compare, export CSV, export script, open in Vizard |
-| **Basilisk modules** | spacecraft hub · gravity (Earth, Moon, Mars, Sun, Venus, Jupiter; J2 for Earth and Mars) · reaction wheels (Honeywell HR12/14/16) · external torque · navigation · inertial and nadir pointing · tracking error · MRP feedback control · wheel torque mapping |
-| **Templates** | `basic_orbit`, `attitude_feedback_torque`, `attitude_feedback_rw` (mirroring the official Basilisk examples) and `nadir_pointing_rw` |
-| **Results** | settling time, final error, wheel speed vs. limit, orbit elements, J2 secular rates, energy drift, plots, CSV |
+| **28 MCP tools** | create and edit scenarios, run, analyze (orbit, attitude, actuators, drag, maneuvers), plan a Hohmann transfer, query, plot, compare, export CSV, export script, open in Vizard |
+| **Basilisk modules** | spacecraft hub · gravity (Earth, Moon, Mars, Sun, Venus, Jupiter; J2 for Earth and Mars) · reaction wheels (Honeywell HR12/14/16) · atmospheric drag (exponential Earth atmosphere) · impulsive maneuvers (Δv burns) · external torque · navigation · inertial and nadir pointing · tracking error · MRP feedback control · wheel torque mapping |
+| **Templates** | `basic_orbit`, `attitude_feedback_torque`, `attitude_feedback_rw` (mirroring the official Basilisk examples), `nadir_pointing_rw`, `hohmann_transfer` and `drag_decay` |
+| **Results** | settling time, final error, wheel speed vs. limit, orbit elements, J2 secular rates, energy drift, drag decay rate vs. theory, total Δv and propellant estimate, plots, CSV |
 | **3-D** | any run can record a Vizard file and open it with one call, command or click |
 
 Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules.md) ·

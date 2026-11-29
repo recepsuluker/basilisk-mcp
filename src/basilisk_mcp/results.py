@@ -319,6 +319,13 @@ def analyze_orbit(data: RunData, recorder: str, spec: dict[str, Any]) -> dict[st
         out["relative_energy_drift"] = energy_change
         out["note"] = ("Osculating elements. With point-mass gravity a, e, i, RAAN and argp stay constant; the "
                        "relative energy drift measures integration error.")
+    man_mod = next((m for m in spec["modules"].values()
+                    if m["type"] == "impulsive_maneuvers" and m["params"]["attach_to"] == sc), None)
+    if man_mod is not None:
+        from .maneuvers import maneuver_summary
+
+        out["maneuvers"] = maneuver_summary(data.summary, sc, man_mod["params"],
+                                            float(spec["modules"][sc]["params"]["mass_kg"]))
     drag_mod = next((m for m in spec["modules"].values()
                      if m["type"] == "atmospheric_drag" and m["params"]["attach_to"] == sc), None)
     if drag_mod is not None:

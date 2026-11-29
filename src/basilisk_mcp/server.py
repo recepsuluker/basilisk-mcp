@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 
 from . import __version__
+from . import maneuvers as M
 from . import results as R
 from . import spec as S
 from .config import Settings
@@ -33,6 +34,7 @@ This server builds and runs Basilisk astrodynamics simulations (https://github.c
 
 Typical workflow:
 1. list_templates / list_module_types to see what exists. describe_module_type gives parameters, units and ports.
+   plan_hohmann computes transfer burns for the 'impulsive_maneuvers' module.
 2. create_session (optionally from a template such as 'basic_orbit' or 'attitude_feedback_rw').
 3. Edit: add_module, set_params, connect '<module>.<output>' -> '<module>.<input>', add_recorder.
 4. validate_session, then run_simulation(duration_s).
@@ -130,6 +132,16 @@ def create_server(settings: Settings, manager: Manager | None = None) -> MCPServ
     def describe_module_type(module_type: str) -> dict[str, Any]:
         """Full description of a module type: parameters (kind, unit, default, bounds), ports and recordable variables."""
         return get_module_type(module_type).describe()
+
+    @tool(READ_ONLY)
+    def plan_hohmann(central_body: str, from_altitude_km: float, to_altitude_km: float, start_time_s: float,
+                     dt_s: float = 10.0) -> dict[str, Any]:
+        """Plan a two-burn Hohmann transfer between circular coplanar orbits (pure calculation, runs nothing).
+
+        Returns the burn delta-v values, transfer time and the exact burn_times_s / burn_dv_prn_mps to give an
+        'impulsive_maneuvers' module. Burn times are rounded to multiples of dt_s (your dynamics step).
+        """
+        return M.hohmann(central_body, from_altitude_km, to_altitude_km, start_time_s, dt_s)
 
     @tool(READ_ONLY)
     def list_templates() -> list[dict[str, Any]]:

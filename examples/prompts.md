@@ -38,6 +38,12 @@ chooses the tools; you can ask it to show the tool calls or the generated script
 * "Use four reaction wheels in a pyramid configuration (axes at 54.74 deg from +z) and
   check that the controller still converges."
 
+## Drag and maneuvers
+
+* "Put a 750 kg satellite with 10 m^2 drag area in a 400 km orbit and tell me how fast it decays."
+* "Plan a Hohmann transfer from 400 km to 800 km, run it, and tell me the total delta-v and the propellant at 220 s Isp."
+* "Compare the decay rate at 350 km and 500 km for the same satellite."
+
 ## 3-D visualization (Vizard)
 
 * "Run the reaction-wheel attitude example with Vizard and open it."

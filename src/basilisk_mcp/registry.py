@@ -216,6 +216,8 @@ def normalize_value(param: Param, value: Any, where: str) -> Any:
         for i, v in enumerate(vectors):
             if math.sqrt(sum(x * x for x in v)) < 1e-9:
                 raise ValidationError(f"{where}[{i}] must not be the zero vector.")
+            for j, x in enumerate(v):
+                _bounded(param, x, f"{where}[{i}][{j}]")
         return vectors
     if kind == "float_list":
         if not isinstance(value, (list, tuple)):
@@ -436,6 +438,15 @@ class ModuleType:
                         "reference_altitude_km / scale_height_km is too large "
                         f"(limit {MAX_ALTITUDE_OVER_SCALE_HEIGHT}).",
                         "Use a reference altitude closer to the orbit or a larger scale height.")
+        if self.name == "impulsive_maneuvers":
+            times, burns = p["burn_times_s"], p["burn_dv_prn_mps"]
+            if len(times) != len(burns):
+                raise ValidationError(
+                    f"burn_times_s has {len(times)} entries but burn_dv_prn_mps has {len(burns)}.",
+                    "Give one [prograde, radial, normal] vector in m/s for every burn time.")
+            if any(b <= a for a, b in zip(times, times[1:], strict=False)):
+                raise ValidationError("burn_times_s must be strictly increasing.",
+                                      "Two burns at the same time: combine them into one vector.")
         if self.name == "mrp_feedback" and p["Ki"] is not None and 0 <= p["Ki"] < 1e-12:
             raise ValidationError("Ki must be negative (integral feedback off) or positive.")
 
@@ -458,6 +469,20 @@ RW_MODELS: dict[str, dict[str, Any]] = {
     "Honeywell_HR14": {"max_momentum_Nms": (25.0, 50.0, 75.0), "max_torque_Nm": 0.2, "max_speed_rpm": 6000.0},
     "Honeywell_HR12": {"max_momentum_Nms": (12.0, 25.0, 50.0), "max_torque_Nm": 0.2, "max_speed_rpm": 6000.0},
 }
+
+#: Gravitational parameters of the central bodies [m^3/s^2], as created by Basilisk 2.12's gravBodyFactory.
+BODY_MU_M3PS2: dict[str, float] = {
+    "earth": 3.98600436e14,
+    "moon": 4.902799e12,
+    "mars": 4.2828314e13,
+    "sun": 1.3271244002331e20,
+    "venus": 3.24858599e14,
+    "jupiter": 1.26712767881e17,
+}
+
+STANDARD_GRAVITY_MPS2 = 9.80665  # g0 in the rocket equation, m/s^2
+
+MAX_BURNS = 50
 
 #: Exponential atmosphere bands for Earth: base altitude [km] -> (reference density [kg/m^3], scale height [km]).
 #: Values as tabulated in Table 1 of arXiv:1610.02156, which takes them from Vallado's exponential model.
@@ -618,6 +643,32 @@ _register(ModuleType(
     },
     outputs={"density": Port("AtmoPropsMsg", "atmospheric density at the spacecraft")},
     priority=90,
+))
+
+_register(ModuleType(
+    name="impulsive_maneuvers",
+    summary="Instantaneous velocity changes (burns) at fixed times, e.g. a Hohmann transfer.",
+    description=(
+        "Applies instantaneous delta-v at the listed times by stopping the simulation, changing the spacecraft "
+        "velocity and continuing (the method of Basilisk's scenarioOrbitManeuver). Each burn is a vector "
+        "[prograde, radial, normal] in m/s: prograde along the inertial velocity, radial along the position "
+        "vector (outward), normal along r x v (the orbit normal). For a circular orbit these are orthogonal. "
+        "Burn times must be multiples of the dynamics step. Mass is not reduced: with 'isp_s' set, the analysis "
+        "adds a rocket-equation propellant estimate. The sizes of the burns are executed exactly; the summary "
+        "lists what was applied. Use the plan_hohmann tool to compute transfer burns."
+    ),
+    category="dynamics",
+    basilisk_class="Basilisk.simulation.spacecraft.Spacecraft",
+    params={
+        "burn_times_s": Param("float_list", "Burn times after the start of the run (> 0), strictly increasing.", "s",
+                              default=[], minimum=0.0, exclusive_minimum=True, maximum=1e9, max_items=MAX_BURNS),
+        "burn_dv_prn_mps": Param("vec3_list", "Delta-v of each burn as [prograde, radial, normal].", "m/s",
+                                 default=[], minimum=-1e4, maximum=1e4, max_items=MAX_BURNS),
+        "isp_s": Param("float", "Specific impulse for the propellant estimate (null: none).", "s", nullable=True,
+                       minimum=0.0, exclusive_minimum=True, maximum=1e5),
+        "attach_to": Param("ref", "Spacecraft module that performs the burns.", required=True, ref_type="spacecraft"),
+    },
+    priority=0,
 ))
 
 _register(ModuleType(

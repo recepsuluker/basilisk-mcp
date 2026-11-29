@@ -7,11 +7,14 @@ import math
 from typing import Any
 
 from .errors import ValidationError
+from .maneuvers import hohmann
 
 EARTH_MU = 3.986004360e14  # [m^3/s^2] Basilisk createEarth()
 
 _BASIC_ORBIT_A_KM = 7000.0  # [km]
 _BASIC_ORBIT_PERIOD_S = 2.0 * math.pi * math.sqrt((_BASIC_ORBIT_A_KM * 1e3) ** 3 / EARTH_MU)  # [s]
+
+_HOHMANN = hohmann("earth", 400.0, 800.0, 100.0, 2.0)  # 400 km -> 800 km circular, burns on the 2 s time grid
 
 TEMPLATES: dict[str, dict[str, Any]] = {
     "basic_orbit": {
@@ -152,6 +155,53 @@ TEMPLATES: dict[str, dict[str, Any]] = {
                 "att_error_log": {"source": "att_error.guid", "sample_dt_s": 1.0},
                 "rw_speed_log": {"source": "rw.speeds", "sample_dt_s": 1.0},
                 "states": {"source": "sc.state", "sample_dt_s": 10.0},
+            },
+        },
+    },
+    "hohmann_transfer": {
+        "description": (
+            "Hohmann transfer from a 400 km to an 800 km circular orbit (i=28.5 deg) with two impulsive burns "
+            "planned by plan_hohmann (about 217 m/s in total). Point-mass Earth; the final orbit is circular at "
+            "800 km. Modeled on Basilisk's examples/scenarioOrbitManeuver.py (maneuver case 0)."
+        ),
+        "basilisk_example": "examples/scenarioOrbitManeuver.py",
+        "suggested_duration_s": _HOHMANN["burn_times_s"][1] + 1800.0,
+        "spec": {
+            "simulation": {"dt_s": 2.0, "fsw_dt_s": None, "integrator": "rk4"},
+            "modules": {
+                "sc": {"type": "spacecraft", "params": {
+                    "mass_kg": 750.0,
+                    "orbit": {"altitude_km": 400.0, "eccentricity": 0.0, "inclination_deg": 28.5}}},
+                "earth": {"type": "gravity", "params": {"central_body": "earth", "attach_to": ["sc"]}},
+                "burns": {"type": "impulsive_maneuvers", "params": {
+                    "attach_to": "sc", "isp_s": 220.0, **_HOHMANN["impulsive_maneuvers_params"]}},
+            },
+            "connections": [],
+            "recorders": {"states": {"source": "sc.state", "sample_dt_s": 10.0}},
+        },
+    },
+    "drag_decay": {
+        "description": (
+            "Orbit decay of a 750 kg satellite with a 10 m^2 drag area (Cd 2.2) in a circular 400 km orbit, "
+            "i=51.6 deg, with Vallado's exponential atmosphere. Loses roughly 0.5 km of altitude per day; the "
+            "density it flies through is recorded too. Modeled on Basilisk's examples/scenarioDragDeorbit.py."
+        ),
+        "basilisk_example": "examples/scenarioDragDeorbit.py",
+        "suggested_duration_s": 5.0 * 86400.0,
+        "spec": {
+            "simulation": {"dt_s": 10.0, "fsw_dt_s": None, "integrator": "rk4"},
+            "modules": {
+                "sc": {"type": "spacecraft", "params": {
+                    "mass_kg": 750.0,
+                    "orbit": {"altitude_km": 400.0, "eccentricity": 0.0, "inclination_deg": 51.6}}},
+                "earth": {"type": "gravity", "params": {"central_body": "earth", "attach_to": ["sc"]}},
+                "drag": {"type": "atmospheric_drag", "params": {
+                    "attach_to": "sc", "drag_coefficient": 2.2, "area_m2": 10.0, "table_altitude_km": 400.0}},
+            },
+            "connections": [],
+            "recorders": {
+                "states": {"source": "sc.state", "sample_dt_s": 300.0},
+                "density": {"source": "drag.density", "sample_dt_s": 300.0},
             },
         },
     },
