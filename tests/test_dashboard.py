@@ -133,3 +133,32 @@ def test_starter_scenario_streams_live_data_and_csv(client):
     assert events[-1]["t"] == "exit"
     csv = client.get(f"/api/runs/{run['id']}/data.csv", params={"label": "spacecraft"}).text.splitlines()
     assert csv[0] == "time_s,r_BN_N_1,r_BN_N_2,r_BN_N_3,v_BN_N_1,v_BN_N_2,v_BN_N_3" and len(csv) > 100
+
+
+@pytest.mark.basilisk
+def test_unmodified_script_gets_a_vizard_file(client):
+    pytest.importorskip("Basilisk")
+    script = (
+        "from Basilisk.simulation import spacecraft\n"
+        "from Basilisk.utilities import SimulationBaseClass, macros, vizSupport\n"
+        "sim = SimulationBaseClass.SimBaseClass()\n"
+        "sim.CreateNewProcess('p').addTask(sim.CreateNewTask('t', macros.sec2nano(1.0)))\n"
+        "sc = spacecraft.Spacecraft()\n"
+        "sc.ModelTag = 'sat'\n"
+        "sim.AddModelToTask('t', sc)\n"
+        "sc.hub.r_CN_NInit = [7e6, 0, 0]\n"
+        "sc.hub.v_CN_NInit = [0, 7500, 0]\n"
+        "if vizSupport.vizFound:\n"
+        "    vizSupport.enableUnityVisualization(sim, 't', sc)\n"
+        "sim.InitializeSimulation()\n"
+        "sim.ConfigureStopTime(macros.sec2nano(20.0))\n"
+        "sim.ExecuteSimulation()\n"
+    )
+    client.put("/api/file", json={"path": "viz.py", "content": script})
+    run = client.post("/api/runs", json={"path": "viz.py"}).json()
+    data = wait_for_exit(client, run["id"], timeout=120)
+    assert data["run"]["status"] == "ok", [e for e in data["events"] if e["t"] == "log"]
+    assert any(e["t"] == "vizard" for e in data["events"])
+    manager = client.app.state.manager
+    target = manager.vizard_file(manager.get(run["id"]))
+    assert target is not None and target.name == "vizard.bin" and target.stat().st_size > 0

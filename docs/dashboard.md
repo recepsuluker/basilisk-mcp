@@ -31,7 +31,9 @@ back and offers presets. `Esc` leaves the maximized view.
 
 A script that knows nothing about the dashboard runs as it would with `python script.py`
 from its own folder. `plt.show()` does not open windows; the figures are saved and shown
-in the *Figures* tab. *Stop* terminates the process.
+in the *Figures* tab. *Stop* terminates the process. If the script calls
+`vizSupport.enableUnityVisualization` without `saveFile` (as most official examples do),
+a Vizard file is recorded in the run folder, so *Open in Vizard* works after the run.
 
 ## Connecting a script to the dashboard
 

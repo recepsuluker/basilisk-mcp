@@ -396,6 +396,15 @@ def cmd_dashboard(args) -> int:
     if not local:
         print("WARNING: the dashboard runs your scripts. Anyone who can reach this address and knows the "
               "token can run code on this machine. Use a trusted network or an SSH tunnel.", file=sys.stderr)
+    from .dashboard.examples import installed_version
+    version = installed_version(settings.python)
+    if version:
+        print(f"Basilisk {version} ({settings.python})")
+    else:
+        print(f"WARNING: {settings.python} cannot import Basilisk, so scripts that use it will fail. "
+              "Start the dashboard with the interpreter that has Basilisk:\n"
+              "  basilisk-mcp --python <path to that python> dashboard\n"
+              "or set `python = \"...\"` in the basilisk-mcp configuration file.", file=sys.stderr)
     print("Press Ctrl+C to stop.")
     if not args.no_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

@@ -46,6 +46,38 @@ def _patch_matplotlib() -> None:
     plt.show = _save_figures
 
 
+def _patch_vizard() -> None:
+    """Record a Vizard file for scripts that call ``enableUnityVisualization`` without ``saveFile``.
+
+    Most Basilisk example scenarios make that call but leave ``saveFile`` commented out, so
+    nothing is written. Here the file goes into the run folder; the script is not changed.
+    Calls that already save a file or stream live to Vizard are left alone.
+    """
+    folder = run_dir()
+    if folder is None or os.environ.get("BSK_DASH_VIZARD", "1") != "1":
+        return
+    try:
+        from Basilisk.utilities import vizSupport
+    except ImportError:
+        return
+    original = vizSupport.enableUnityVisualization
+    count = 0
+
+    def enable(*args, **kwargs):
+        nonlocal count
+        streaming = kwargs.get("liveStream") or kwargs.get("broadcastStream")
+        if kwargs.get("saveFile") is None and not streaming and getattr(vizSupport, "vizFound", True):
+            count += 1
+            target = folder / ("vizard.bin" if count == 1 else f"vizard_{count}.bin")
+            kwargs["saveFile"] = str(target)
+            _emit("vizard", file=str(target))
+        elif kwargs.get("saveFile") is not None:
+            _emit("vizard", file=str(Path(str(kwargs["saveFile"])).resolve()))
+        return original(*args, **kwargs)
+
+    vizSupport.enableUnityVisualization = enable
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
@@ -53,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     script = Path(argv[0]).resolve()
     _patch_matplotlib()
+    _patch_vizard()
     sys.argv = [str(script), *argv[1:]]
     sys.path.insert(0, str(script.parent))
     os.chdir(script.parent)

@@ -270,8 +270,8 @@ def vizard(sim, task_name: str, spacecraft, **kwargs):
     """
     from Basilisk.utilities import vizSupport
 
-    folder = run_dir()
-    target = str(folder / "vizard.bin") if folder else os.path.splitext(os.path.abspath(sys.argv[0]))[0]
-    viz = vizSupport.enableUnityVisualization(sim, task_name, spacecraft, saveFile=target, **kwargs)
-    _emit("vizard", file=target)
-    return viz
+    if run_dir() is not None:
+        # The dashboard launcher fills in saveFile (a file in the run folder) and reports it.
+        return vizSupport.enableUnityVisualization(sim, task_name, spacecraft, **kwargs)
+    target = os.path.splitext(os.path.abspath(sys.argv[0]))[0]
+    return vizSupport.enableUnityVisualization(sim, task_name, spacecraft, saveFile=target, **kwargs)

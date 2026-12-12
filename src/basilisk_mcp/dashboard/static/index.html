@@ -6,7 +6,7 @@
 <title>Basilisk Dashboard</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--bg:#0a0e14;--panel:#0d131c;--code:#0f151e;--line:#1c2633;--line2:#2a3a50;--text:#e6edf5;--muted:#8a9bb0;--soft:#b6c4d8;
+:root{color-scheme:dark;--bg:#0a0e14;--panel:#0d131c;--code:#0f151e;--line:#1c2633;--line2:#2a3a50;--text:#e6edf5;--muted:#8a9bb0;--soft:#b6c4d8;
 --amber:#ffb547;--blue:#7cc4ff;--green:#7ee2a8;--red:#ff8a7a;--mono:"JetBrains Mono","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
 --sans:"Space Grotesk","Segoe UI",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
@@ -33,7 +33,7 @@ header .spacer{flex:1}
 .status.ok{color:var(--blue)}.status.ok i{background:var(--blue)}
 main{flex:1;min-height:0;display:flex}
 .col{display:flex;flex-direction:column;min-width:0;min-height:0}
-#colLeft{width:230px;flex:none;border-right:1px solid var(--line)}
+#colLeft{width:270px;flex:none;border-right:1px solid var(--line)}
 #colEdit{flex:1.15;border-right:1px solid var(--line)}
 #colViz{flex:1;border-right:1px solid var(--line)}
 #colParams{width:290px;flex:none}
@@ -370,7 +370,7 @@ function handle(ev) {
     case "resumed": logLine("[dashboard] resumed", "note"); break;
     case "stopped": logLine("[dashboard] stopped at T+ " + fmtT(ev.time), "note"); break;
     case "param_applied": logLine(ev.applied ? `[dashboard] ${ev.name} = ${ev.value} applied` : `[dashboard] ${ev.name} = ${ev.value} noted, but the script has no on_change handler for it. Use "Restart with these values".`, "note"); break;
-    case "vizard": S.vizard = true; break;
+    case "vizard": if (!S.vizard) logLine("[dashboard] Vizard file recorded for this run. Press Open in Vizard when it has finished.", "note"); S.vizard = true; break;
     case "exit": logLine(`[dashboard] run finished: ${ev.status}` + (ev.code ? ` (exit code ${ev.code})` : "") + ` in ${ev.seconds} s`, ev.status === "ok" ? "good" : ev.status === "failed" ? "err" : "note"); break;
   }
 }

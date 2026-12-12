@@ -498,8 +498,9 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
         run = manager.get(request.path_params["run_id"])
         target = manager.vizard_file(run)
         if target is None:
-            raise ApiError(404, "This run did not record a Vizard file. Add `dash.vizard(sim, task, spacecraft)` "
-                                "to the script, or enable vizSupport.enableUnityVisualization(..., saveFile=...).")
+            raise ApiError(404, "This run has no Vizard file: the script never calls "
+                                "vizSupport.enableUnityVisualization. Add `vizard(sim, taskName, spacecraft)` "
+                                "from basilisk_mcp.dash (or uncomment the script's own Vizard lines) and run again.")
         root = manager.root if manager.root in target.resolve().parents else workspace.root
         return JSONResponse(vizard.launch(replace(settings, data_dir=root), target))
 
