@@ -366,6 +366,43 @@ def cmd_print_config(args) -> int:
     return 0
 
 
+def cmd_dashboard(args) -> int:
+    """Serve the local web dashboard and open it in the browser."""
+    import socket
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .dashboard import create_app, ensure_starter
+
+    settings = load_settings(args.config, data_dir=args.data_dir, python=args.python)
+    workspace = Path(args.workspace).expanduser() if args.workspace else Path.home() / "basilisk-workspace"
+    ensure_starter(workspace)
+    port = args.port
+    for candidate in range(args.port, args.port + 20):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if probe.connect_ex(("127.0.0.1", candidate)) != 0:
+                port = candidate
+                break
+    local = args.host in ("127.0.0.1", "localhost", "::1")
+    token = secrets.token_urlsafe(24)
+    app = create_app(settings, workspace, token=token,
+                     allowed_hosts=("127.0.0.1", "localhost", "[::1]") if local else ())
+    shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host  # noqa: S104 - display only
+    url = f"http://{shown}:{port}/?token={token}"
+    print(f"Basilisk dashboard: {url}")
+    print(f"Workspace: {workspace.resolve()}")
+    if not local:
+        print("WARNING: the dashboard runs your scripts. Anyone who can reach this address and knows the "
+              "token can run code on this machine. Use a trusted network or an SSH tunnel.", file=sys.stderr)
+    print("Press Ctrl+C to stop.")
+    if not args.no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run(app, host=args.host, port=port, log_level="warning")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="basilisk-mcp", description="MCP server for the Basilisk astrodynamics framework")
     parser.add_argument("--version", action="version", version=f"basilisk-mcp {__version__}")
@@ -408,6 +445,13 @@ def build_parser() -> argparse.ArgumentParser:
     inst.add_argument("--config-file", help="path to claude_desktop_config.json (default: auto-detect)")
     inst.add_argument("--dry-run", action="store_true", help="print the entry without writing")
     inst.set_defaults(func=cmd_install_claude)
+
+    dashboard = sub.add_parser("dashboard", help="open the local web dashboard: edit, run and plot Basilisk scripts")
+    dashboard.add_argument("workspace", nargs="?", help="folder with your scripts (default: ~/basilisk-workspace)")
+    dashboard.add_argument("--host", default="127.0.0.1", help="address to listen on (default: this computer only)")
+    dashboard.add_argument("--port", type=int, default=8787)
+    dashboard.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    dashboard.set_defaults(func=cmd_dashboard)
 
     token = sub.add_parser("token", help="print a random bearer token for the HTTP transport")
     token.set_defaults(func=cmd_token)

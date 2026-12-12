@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basilisk Dashboard</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0a0e14;--panel:#0d131c;--code:#0f151e;--line:#1c2633;--line2:#2a3a50;--text:#e6edf5;--muted:#8a9bb0;--soft:#b6c4d8;
+--amber:#ffb547;--blue:#7cc4ff;--green:#7ee2a8;--red:#ff8a7a;--mono:"JetBrains Mono","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+--sans:"Space Grotesk","Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:#131b27;border:1px solid var(--line2);border-radius:6px;padding:7px 13px;font-size:13px}
+button:hover:not(:disabled){border-color:#47607f}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--amber);border-color:var(--amber);color:#0a0e14;font-weight:600}
+button.link{color:var(--blue);background:#0f1a2a;border-color:#2c4d75}
+button.icon{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:5px}
+button.icon svg{width:12px;height:12px;stroke:var(--soft);fill:none;stroke-width:1.6}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+header{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line)}
+header .brand{font-weight:700;letter-spacing:3px;font-size:15px;white-space:nowrap}
+header .file{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+header .spacer{flex:1}
+.status{display:flex;align-items:center;gap:8px;font:12px var(--mono);white-space:nowrap}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.status.running{color:var(--green)}.status.running i{background:var(--green)}
+.status.paused{color:var(--amber)}.status.paused i{background:var(--amber)}
+.status.failed{color:var(--red)}.status.failed i{background:var(--red)}
+.status.ok{color:var(--blue)}.status.ok i{background:var(--blue)}
+main{flex:1;min-height:0;display:flex}
+.col{display:flex;flex-direction:column;min-width:0;min-height:0}
+#colLeft{width:230px;flex:none;border-right:1px solid var(--line)}
+#colEdit{flex:1.15;border-right:1px solid var(--line)}
+#colViz{flex:1;border-right:1px solid var(--line)}
+#colParams{width:290px;flex:none}
+.panel{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg)}
+.panel+.panel{border-top:1px solid var(--line)}
+.panel.grow{flex:1}
+.panel.hidden{display:none}
+.panel.max{position:fixed;inset:56px 0 0 0;z-index:20;border:0}
+.col.empty{display:none}
+.ph{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:42px}
+.ph h2{margin:0;font-size:11px;font-weight:500;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+.ph .spacer{flex:1}
+.pb{flex:1;min-height:0;overflow:auto}
+.tabs{display:flex;gap:2px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:6px 10px}
+.tabs button.on{color:#fff;border-bottom-color:var(--amber)}
+#files{padding:0 8px 8px;font:12px var(--mono)}
+#files details>summary{cursor:pointer;color:var(--soft);padding:4px 6px;list-style:none}
+#files details>summary::before{content:"▸ "}#files details[open]>summary::before{content:"▾ "}
+#files details>div{padding-left:12px}
+#files button.f{display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:5px 8px;color:var(--soft);font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#files button.f:hover{background:#121b28}#files button.f.on{background:#1a2635;color:#fff}
+#filter,#newName{width:100%;background:var(--code);border:1px solid var(--line2);border-radius:6px;padding:6px 8px;font-size:12px}
+.side{padding:0 12px 10px;display:flex;flex-direction:column;gap:6px}
+.side button{font-size:12px;padding:7px 8px}
+#runs{padding:0 12px 10px;font:12px var(--mono)}
+#runs button{display:flex;justify-content:space-between;width:100%;background:none;border:0;padding:4px 6px;border-radius:5px;color:var(--soft);font:12px var(--mono)}
+#runs button:hover{background:#121b28}#runs button.on{background:#1a2635}
+#runs .ok{color:var(--soft)}#runs .failed{color:var(--red)}#runs .running,#runs .paused{color:var(--green)}#runs .stopped,#runs .interrupted{color:var(--muted)}
+#editor{flex:1;min-height:0;display:flex;background:var(--code);font:13px/1.6 var(--mono)}
+#gutter{flex:none;width:46px;padding:10px 8px 10px 0;text-align:right;color:#4b5b70;overflow:hidden;white-space:pre;user-select:none}
+#code{flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;color:#d5deea;padding:10px 10px 10px 4px;font:inherit;white-space:pre;overflow:auto;tab-size:4}
+#code[readonly]{color:var(--muted)}
+#console{font:12px/1.6 var(--mono);padding:4px 12px 10px;white-space:pre-wrap;word-break:break-word;color:var(--soft)}
+#console .err{color:var(--red)}#console .note{color:var(--amber)}#console .good{color:var(--green)}
+#figures{padding:8px 12px;display:flex;flex-direction:column;gap:12px}
+#figures figure{margin:0}#figures img{max-width:100%;background:#fff;border-radius:6px;display:block}
+#figures figcaption{font-size:12px;color:var(--muted);margin-bottom:4px}
+#events{padding:4px 12px 10px;font:12px var(--mono)}
+#events div{display:grid;grid-template-columns:110px 80px 1fr;gap:10px;padding:3px 0;color:var(--soft)}
+.empty-note{color:var(--muted);font-size:13px;padding:12px;font-family:var(--sans);white-space:normal}
+#timeline{padding:4px 12px 12px}
+#track{position:relative;height:14px;background:#111a26;border-radius:4px;margin-top:22px}
+#fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--amber);border-radius:4px;opacity:.85}
+#marks span{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--blue)}
+#marks b{position:absolute;top:-20px;font:11px var(--sans);font-weight:400;color:var(--soft);white-space:nowrap;transform:translateX(-50%)}
+#tl-text{font:12px var(--mono);color:var(--soft)}
+#plots{padding:4px 12px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-content:start}
+.plot{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--bg)}
+.plot.max{position:fixed;inset:56px 0 0 0;z-index:30;border-radius:0}
+.plot .bar{display:flex;gap:6px;align-items:center}
+.plot select{background:var(--code);border:1px solid var(--line2);border-radius:5px;padding:4px 6px;font-size:12px;min-width:0;flex:1}
+.plot canvas{width:100%;height:220px;display:block}
+.plot.max canvas{flex:1;height:auto}
+.plot .legend{display:flex;gap:12px;flex-wrap:wrap;font:11px var(--mono);color:var(--soft)}
+.plot .legend i{display:inline-block;width:10px;height:2px;margin-right:5px;vertical-align:middle}
+#params{padding:4px 12px 12px;display:flex;flex-direction:column;gap:12px}
+#params label{display:flex;flex-direction:column;gap:4px}
+#params .n{font:12px var(--mono);color:var(--soft)}#params .changed .n{color:var(--amber)}
+#params .d{font-size:11px;color:var(--muted)}
+#params input[type=text],#params input[type=number]{background:var(--code);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font:13px var(--mono);width:100%}
+#params .changed input{border-color:var(--amber);background:#1d1708}
+#params .live{font-size:10px;color:var(--green);border:1px solid #2c5c44;border-radius:4px;padding:0 4px;margin-left:6px}
+.actions{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.actions .row{display:flex;gap:8px}.actions .row button{flex:1;white-space:nowrap;padding:8px 6px}.actions .row button:last-child{flex:none;padding:8px 12px}
+.hint{font-size:12px;color:var(--muted);padding:0 12px 12px;line-height:1.5}
+#menu{position:fixed;top:52px;z-index:40;background:#101824;border:1px solid var(--line2);border-radius:8px;padding:8px;display:none;flex-direction:column;gap:2px;min-width:210px}
+#menu.open{display:flex}
+#menu label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:5px;font-size:13px;cursor:pointer}
+#menu label:hover{background:#17212f}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+#menu button{background:none;border:0;text-align:left;padding:6px 8px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d1708;border:1px solid var(--amber);color:#f3e2bd;padding:9px 14px;border-radius:8px;font-size:13px;display:none;z-index:50;max-width:80vw}
+@media (max-width:1100px){main{flex-direction:column;overflow:auto}body{overflow:auto}#colLeft,#colParams{width:auto}.col{border-right:0!important;border-bottom:1px solid var(--line);min-height:320px}}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">BASILISK DASHBOARD</span>
+  <span class="file" id="hFile"></span>
+  <span class="spacer"></span>
+  <span class="status" id="status"><i></i><span id="statusText">idle</span></span>
+  <button id="bLayout" aria-haspopup="true">Layout ▾</button>
+  <button id="bRun" class="primary" title="Ctrl+Enter">Run</button>
+  <button id="bPause" disabled>Pause</button>
+  <button id="bStop" disabled>Stop</button>
+  <button id="bVizard" class="link" disabled>Open in Vizard</button>
+</header>
+<main>
+  <div class="col" id="colLeft">
+    <section class="panel grow" data-panel="files" data-title="Files">
+      <div class="ph"><h2>Project files</h2><span class="spacer"></span><span class="tools"></span></div>
+      <div class="side"><input id="filter" type="search" placeholder="Filter files…" aria-label="Filter files"></div>
+      <div class="pb" id="files"></div>
+      <div class="side">
+        <input id="newName" type="text" placeholder="new_scenario.py" aria-label="New file name">
+        <button id="bNew">+ New file</button>
+        <button id="bExamples">Get Basilisk examples</button>
+      </div>
+    </section>
+    <section class="panel" data-panel="runs" data-title="Runs" style="max-height:34%">
+      <div class="ph"><h2>Runs</h2><span class="spacer"></span><span class="tools"></span></div>
+      <div class="pb" id="runs"></div>
+    </section>
+  </div>
+  <div class="col" id="colEdit">
+    <section class="panel grow" data-panel="editor" data-title="Code editor">
+      <div class="ph"><h2 id="edTitle">Editor</h2><span class="spacer"></span><button id="bSave" title="Ctrl+S">Save</button><span class="tools"></span></div>
+      <div id="editor"><div id="gutter">1</div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor"></textarea></div>
+    </section>
+    <section class="panel" data-panel="output" data-title="Console and figures" style="height:38%">
+      <div class="ph"><div class="tabs" id="outTabs"><button data-tab="console" class="on">Console</button><button data-tab="figures">Figures</button><button data-tab="events">Events</button></div><span class="spacer"></span><span class="tools"></span></div>
+      <div class="pb" id="outBody"><div id="console"></div><div id="figures" hidden></div><div id="events" hidden></div></div>
+    </section>
+  </div>
+  <div class="col" id="colViz">
+    <section class="panel" data-panel="timeline" data-title="Timeline">
+      <div class="ph"><h2>Timeline</h2><span class="spacer"></span><span id="tl-text">no run</span><span class="tools"></span></div>
+      <div id="timeline"><div id="track"><div id="fill"></div><div id="marks"></div></div></div>
+    </section>
+    <section class="panel grow" data-panel="plots" data-title="Live plots">
+      <div class="ph"><h2>Live plots</h2><span class="spacer"></span><button id="bAddPlot">+ Add plot</button><button id="bCsv" disabled>CSV</button><span class="tools"></span></div>
+      <div class="pb"><div id="plots"></div><div class="empty-note" id="plotsEmpty">No live data yet. In your script, add<br><code>watch(sim, "taskName", sc.scStateOutMsg, ["r_BN_N"])</code> and advance the simulation with <code>run(sim, stop_time_s)</code>. Scripts that use matplotlib show their plots in the Figures tab.</div></div>
+    </section>
+  </div>
+  <div class="col" id="colParams">
+    <section class="panel grow" data-panel="params" data-title="Parameters">
+      <div class="ph"><h2>Parameters</h2><span class="spacer"></span><span class="tools"></span></div>
+      <div class="pb">
+        <div id="params"></div>
+        <div class="actions">
+          <div class="row"><button id="bApply" class="primary" disabled>Apply and continue</button><button id="bReset">Reset</button></div>
+          <button id="bRestart">Restart with these values</button>
+        </div>
+        <div class="hint" id="paramHint">Values declared with <code>param("name", default)</code> in the script appear here. They are used the next time the script starts. A parameter marked <b>live</b> can also change while the run is paused or running.</div>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="menu" role="menu"></div>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) n.append(k); return n; };
+const store = { get(k, d) { try { const v = localStorage.getItem("bskdash." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("bskdash." + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } } };
+
+// ---- token and API
+let token = new URLSearchParams(location.search).get("token") || "";
+try { if (token) { sessionStorage.setItem("bskdash.token", token); history.replaceState(null, "", location.pathname); } else token = sessionStorage.getItem("bskdash.token") || ""; } catch (e) { /* keep token from URL */ }
+async function api(path, options = {}) {
+  const init = { method: options.method || "GET", headers: { "X-Dash-Token": token } };
+  if (options.body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(options.body); }
+  const response = await fetch(path, init);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+  return data;
+}
+let toastTimer = 0;
+function toast(message) { const t = $("toast"); t.textContent = message; t.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 5000); }
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
+
+// ---- state
+const S = { files: [], file: null, editable: true, dirty: false, saved: "", params: [], values: {}, runs: [], run: null, next: 0, status: "idle",
+  watches: {}, stop: 0, start: 0, simTime: 0, marks: [], vizard: false, paused: false, plots: store.get("plots", []), poll: 0 };
+const COLORS = ["#7cc4ff", "#ffb547", "#7ee2a8", "#e6edf5", "#c792ea", "#ff8a7a"];
+
+// ---- panels: maximize, collapse, layout menu
+const ICON_MAX = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
+const ICON_MIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
+const panels = [...document.querySelectorAll(".panel")];
+let hidden = new Set(store.get("hidden", []));
+function applyLayout() {
+  for (const p of panels) p.classList.toggle("hidden", hidden.has(p.dataset.panel));
+  for (const c of document.querySelectorAll(".col")) c.classList.toggle("empty", [...c.querySelectorAll(".panel")].every((p) => p.classList.contains("hidden")));
+  store.set("hidden", [...hidden]);
+  requestAnimationFrame(drawAll);
+}
+function maximize(panel) {
+  const on = !panel.classList.contains("max");
+  for (const p of document.querySelectorAll(".max")) p.classList.remove("max");
+  if (on) panel.classList.add("max");
+  requestAnimationFrame(drawAll);
+}
+for (const p of panels) {
+  const tools = p.querySelector(".tools");
+  const bMax = el("button", { className: "icon", title: "Maximize / restore", innerHTML: ICON_MAX }); bMax.setAttribute("aria-label", "Maximize " + p.dataset.title);
+  const bMin = el("button", { className: "icon", title: "Hide panel", innerHTML: ICON_MIN }); bMin.setAttribute("aria-label", "Hide " + p.dataset.title);
+  bMax.onclick = () => maximize(p);
+  bMin.onclick = () => { p.classList.remove("max"); hidden.add(p.dataset.panel); applyLayout(); };
+  tools.append(bMax, " ", bMin);
+}
+const PRESETS = { "All panels": [], "Code": ["timeline", "plots", "params", "runs"], "Visualization": ["files", "runs", "editor", "output"], "Analysis": ["files", "runs", "editor"] };
+function buildMenu() {
+  const m = $("menu"); m.textContent = "";
+  for (const p of panels) {
+    const box = el("input", { type: "checkbox", checked: !hidden.has(p.dataset.panel) });
+    box.onchange = () => { if (box.checked) hidden.delete(p.dataset.panel); else hidden.add(p.dataset.panel); applyLayout(); };
+    m.append(el("label", {}, box, p.dataset.title));
+  }
+  m.append(el("hr"));
+  for (const [name, list] of Object.entries(PRESETS)) { const b = el("button", { textContent: name }); b.onclick = () => { hidden = new Set(list); for (const p of document.querySelectorAll(".max")) p.classList.remove("max"); applyLayout(); buildMenu(); }; m.append(b); }
+}
+$("bLayout").onclick = (e) => { const m = $("menu"); buildMenu(); m.classList.toggle("open"); const r = e.currentTarget.getBoundingClientRect(); m.style.left = Math.max(8, r.left) + "px"; };
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu") && e.target.id !== "bLayout") $("menu").classList.remove("open"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { for (const p of document.querySelectorAll(".max")) p.classList.remove("max"); $("menu").classList.remove("open"); requestAnimationFrame(drawAll); } });
+
+// ---- files
+function renderFiles() {
+  const box = $("files"); box.textContent = "";
+  const q = $("filter").value.trim().toLowerCase();
+  const root = { dirs: {}, files: [] };
+  for (const f of S.files) {
+    if (q && !f.path.toLowerCase().includes(q)) continue;
+    const parts = f.path.split("/"); let node = root;
+    for (const d of parts.slice(0, -1)) node = node.dirs[d] = node.dirs[d] || { dirs: {}, files: [] };
+    node.files.push(f);
+  }
+  const build = (node, into, depth) => {
+    for (const f of node.files) { const name = f.path.split("/").pop(); const b = el("button", { className: "f" + (S.file === f.path ? " on" : ""), textContent: name, title: f.path }); b.onclick = guard(() => openFile(f.path)); into.append(b); }
+    for (const name of Object.keys(node.dirs).sort()) { const d = el("details"); d.open = !!q || (depth === 0 && !!S.file && S.file.startsWith(name + "/")); const inner = el("div"); d.append(el("summary", { textContent: name }), inner); build(node.dirs[name], inner, depth + 1); into.append(d); }
+  };
+  build(root, box, 0);
+  if (!box.children.length) box.append(el("div", { className: "empty-note", textContent: q ? "No file matches." : "The workspace is empty." }));
+}
+$("filter").oninput = renderFiles;
+function updateGutter() { const n = $("code").value.split("\n").length; const g = $("gutter"); if (g.dataset.n !== String(n)) { g.dataset.n = n; let s = ""; for (let i = 1; i <= n; i++) s += i + "\n"; g.textContent = s; } g.scrollTop = $("code").scrollTop; }
+function setDirty(d) { S.dirty = d; $("edTitle").textContent = (S.file || "Editor") + (d ? " ●" : ""); $("hFile").textContent = S.file || ""; }
+async function openFile(path) {
+  if (S.dirty && S.editable) await save();
+  const data = await api("/api/file?path=" + encodeURIComponent(path));
+  S.file = data.path; S.editable = data.editable; S.saved = data.content;
+  const code = $("code"); code.value = data.content; code.readOnly = !data.editable; code.scrollTop = 0;
+  updateGutter(); setDirty(false); store.set("file", path);
+  setParams(data.params); renderFiles();
+  $("bRun").disabled = !path.endsWith(".py") || isActive();
+}
+async function save() {
+  if (!S.file || !S.editable) return;
+  const content = $("code").value;
+  const data = await api("/api/file", { method: "PUT", body: { path: S.file, content } });
+  S.saved = content; setDirty(false); setParams(data.params);
+}
+$("bSave").onclick = guard(save);
+const code = $("code");
+code.addEventListener("input", () => { updateGutter(); setDirty(code.value !== S.saved); });
+code.addEventListener("scroll", () => { $("gutter").scrollTop = code.scrollTop; });
+code.addEventListener("keydown", (e) => {
+  if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); const s = code.selectionStart; code.setRangeText("    ", s, code.selectionEnd, "end"); code.dispatchEvent(new Event("input")); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); guard(save)(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!$("bRun").disabled) $("bRun").click(); }
+});
+$("bNew").onclick = guard(async () => {
+  let name = $("newName").value.trim(); if (!name) { $("newName").focus(); return; }
+  if (!/\.[a-z0-9]+$/i.test(name)) name += ".py";
+  const template = name.endsWith(".py") ? '"""New Basilisk scenario."""\nfrom basilisk_mcp.dash import event, param, run, watch\n\n' : "";
+  await api("/api/file", { method: "PUT", body: { path: name, content: template, create: true } });
+  $("newName").value = ""; await refresh(); await openFile(name);
+});
+$("bExamples").onclick = guard(async () => {
+  let st = await api("/api/examples", { method: "POST", body: { source: "auto" } });
+  $("bExamples").disabled = true;
+  while (st.state === "working") { $("bExamples").textContent = st.total ? `Downloading ${st.done}/${st.total}…` : "Getting examples…"; await new Promise((r) => setTimeout(r, 600)); st = await api("/api/examples"); }
+  $("bExamples").disabled = false;
+  if (st.state === "error") { $("bExamples").textContent = "Get Basilisk examples"; throw new Error(st.message); }
+  await refresh(); $("filter").value = "scenario"; renderFiles(); toast(st.message + ". Type in the filter box to find a scenario.");
+});
+
+// ---- parameters
+function setParams(list) {
+  const known = new Map(S.params.map((p) => [p.name, p]));
+  S.params = list.map((p) => ({ ...known.get(p.name), ...p }));
+  const saved = store.get("values:" + S.file, {});
+  S.values = {}; for (const p of S.params) S.values[p.name] = p.name in saved ? saved[p.name] : p.default;
+  renderParams();
+}
+function renderParams() {
+  const box = $("params"); box.textContent = "";
+  if (!S.params.length) box.append(el("div", { className: "empty-note", textContent: "This script declares no parameters yet." }));
+  for (const p of S.params) {
+    const isBool = typeof p.default === "boolean", isNum = typeof p.default === "number";
+    const input = el("input", { type: isBool ? "checkbox" : isNum ? "number" : "text" });
+    if (isBool) input.checked = !!S.values[p.name]; else input.value = S.values[p.name];
+    if (isNum) { input.step = p.step || "any"; if (p.min !== null && p.min !== undefined) input.min = p.min; if (p.max !== null && p.max !== undefined) input.max = p.max; }
+    const name = el("span", { className: "n", textContent: p.name }); if (p.live) name.append(el("span", { className: "live", textContent: "live" }));
+    const label = el("label", {}, name, input);
+    if (p.description || isNum) label.append(el("span", { className: "d", textContent: [p.description, "default " + p.default].filter(Boolean).join(" · ") }));
+    const sync = () => { S.values[p.name] = isBool ? input.checked : isNum ? (input.value === "" ? p.default : Number(input.value)) : input.value; label.classList.toggle("changed", S.values[p.name] !== p.default); store.set("values:" + S.file, S.values); };
+    input.oninput = sync; label.classList.toggle("changed", S.values[p.name] !== p.default);
+    box.append(label);
+  }
+}
+$("bReset").onclick = () => { for (const p of S.params) S.values[p.name] = p.default; store.set("values:" + S.file, S.values); renderParams(); };
+
+// ---- runs
+const isActive = () => ["starting", "running", "paused"].includes(S.status);
+function setStatus(status, extra) {
+  S.status = status;
+  const s = $("status"); s.className = "status " + (status === "starting" ? "running" : status);
+  $("statusText").textContent = status.toUpperCase() + (extra ? " · " + extra : "");
+  const active = isActive();
+  $("bRun").disabled = active || !S.file || !S.file.endsWith(".py");
+  $("bPause").disabled = !active; $("bPause").textContent = status === "paused" ? "Resume" : "Pause";
+  $("bStop").disabled = !active; $("bApply").disabled = !active;
+  $("bVizard").disabled = !S.run || active;
+}
+function resetRunView() {
+  S.watches = {}; S.stop = 0; S.start = 0; S.simTime = 0; S.marks = []; S.next = 0; S.vizard = false;
+  $("console").textContent = ""; $("figures").textContent = ""; $("events").textContent = "";
+  $("fill").style.width = "0"; $("marks").textContent = ""; $("tl-text").textContent = "no data"; $("bCsv").disabled = true;
+  renderPlots();
+}
+function logLine(text, cls) { const c = $("console"); const line = el("div", { textContent: text }); if (cls) line.className = cls; c.append(line); while (c.childElementCount > 6000) c.firstChild.remove(); }
+const fmtT = (s) => { if (!isFinite(s)) return "–"; const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (d ? d + " d " : "") + (d || h ? String(h).padStart(2, "0") + ":" : "") + String(m).padStart(2, "0") + ":" + r.toFixed(r < 10 && !d && !h && !m ? 2 : 0).padStart(2, "0"); };
+function addMark(time, name) { S.marks.push({ time, name }); drawMarks(); $("events").append(el("div", {}, el("span", { textContent: "T+ " + fmtT(time) }), el("span", { textContent: time.toFixed(1) + " s" }), el("span", { textContent: name }))); }
+function drawMarks() {
+  const box = $("marks"); box.textContent = ""; const span = (S.stop - S.start) || 0; if (!span) return;
+  for (const m of S.marks) { const x = Math.min(100, Math.max(0, (m.time - S.start) / span * 100)); const tick = el("span", { title: m.name + " · T+ " + fmtT(m.time) }); tick.style.left = x + "%"; box.append(tick); }
+  if (S.marks.length <= 6) for (const m of S.marks) { const x = Math.min(96, Math.max(4, (m.time - S.start) / span * 100)); const lab = el("b", { textContent: m.name }); lab.style.left = x + "%"; if (x > 80) lab.style.transform = "translateX(-100%)"; else if (x < 20) lab.style.transform = "none"; box.append(lab); }
+}
+function handle(ev) {
+  switch (ev.t) {
+    case "log": logLine(ev.text, /^(Traceback|\w*Error|\s+File ")/.test(ev.text) || ev.level === "error" ? "err" : ""); break;
+    case "param": { const i = S.params.findIndex((p) => p.name === ev.name); const merged = { ...(i >= 0 ? S.params[i] : {}), ...ev }; delete merged.t; delete merged.i; delete merged.value; if (i >= 0) S.params[i] = merged; else { S.params.push(merged); S.values[ev.name] = ev.value; } renderParams(); break; }
+    case "watch": S.watches[ev.label] = { fields: {}, time: [] }; for (const f of ev.fields) S.watches[ev.label].fields[f] = []; ensurePlots(); break;
+    case "data": { const w = S.watches[ev.label] || (S.watches[ev.label] = { fields: {}, time: [] }); for (const t of ev.time) w.time.push(t); for (const [f, rows] of Object.entries(ev.fields)) { const a = w.fields[f] || (w.fields[f] = []); for (const r of rows) a.push(r); } $("bCsv").disabled = false; scheduleDraw(); break; }
+    case "span": S.start = Math.min(S.start, ev.start); S.stop = Math.max(S.stop, ev.stop); drawMarks(); break;
+    case "progress": S.simTime = ev.time; S.stop = Math.max(S.stop, ev.stop); $("fill").style.width = ((ev.time - S.start) / ((S.stop - S.start) || 1) * 100).toFixed(2) + "%"; $("tl-text").textContent = "T+ " + fmtT(ev.time) + " / " + fmtT(S.stop); if (isActive()) $("statusText").textContent = S.status.toUpperCase() + " · " + Math.round(ev.fraction * 100) + "%"; break;
+    case "event": addMark(ev.time, ev.name); break;
+    case "figure": { const img = el("img", { src: `/api/runs/${S.run}/files/${encodeURIComponent(ev.file)}?token=${encodeURIComponent(token)}`, alt: ev.title, loading: "lazy" }); $("figures").append(el("figure", {}, el("figcaption", { textContent: ev.title }), img)); if (!$("figures").dataset.seen) { $("figures").dataset.seen = "1"; if (!Object.keys(S.watches).length) showTab("figures"); } break; }
+    case "paused": logLine("[dashboard] paused at T+ " + fmtT(ev.time), "note"); break;
+    case "resumed": logLine("[dashboard] resumed", "note"); break;
+    case "stopped": logLine("[dashboard] stopped at T+ " + fmtT(ev.time), "note"); break;
+    case "param_applied": logLine(ev.applied ? `[dashboard] ${ev.name} = ${ev.value} applied` : `[dashboard] ${ev.name} = ${ev.value} noted, but the script has no on_change handler for it. Use "Restart with these values".`, "note"); break;
+    case "vizard": S.vizard = true; break;
+    case "exit": logLine(`[dashboard] run finished: ${ev.status}` + (ev.code ? ` (exit code ${ev.code})` : "") + ` in ${ev.seconds} s`, ev.status === "ok" ? "good" : ev.status === "failed" ? "err" : "note"); break;
+  }
+}
+async function poll() {
+  if (!S.run) return;
+  const run = S.run;
+  const data = await api(`/api/runs/${run}/events?from=${S.next}`);
+  if (run !== S.run) return;
+  const atEnd = (() => { const b = $("outBody"); return b.scrollHeight - b.scrollTop - b.clientHeight < 40; })();
+  for (const ev of data.events) handle(ev);
+  S.next += data.events.length;
+  if (atEnd && data.events.length) { const b = $("outBody"); b.scrollTop = b.scrollHeight; }
+  const more = S.next < data.total;
+  if (!more && S.status !== data.run.status) { setStatus(data.run.status); refreshRuns(); }
+  if (more || isActive()) S.poll = setTimeout(guard(poll), more ? 0 : 300);
+}
+async function loadRun(id, status) { clearTimeout(S.poll); S.run = id; resetRunView(); delete $("figures").dataset.seen; setStatus(status || "starting"); renderRuns(); await poll(); }
+async function startRun() {
+  if (!S.file) return;
+  if (S.dirty) await save();
+  const run = await api("/api/runs", { method: "POST", body: { path: S.file, params: S.values } });
+  showTab("console"); await refreshRuns(); await loadRun(run.id, run.status);
+}
+const control = (action, withParams) => api(`/api/runs/${S.run}/control`, { method: "POST", body: { action, params: withParams ? S.values : undefined } });
+$("bRun").onclick = guard(startRun);
+$("bPause").onclick = guard(async () => { await control(S.status === "paused" ? "resume" : "pause"); if (S.status !== "paused") toast("Pause takes effect at the next chunk of a script that uses dash.run()."); });
+$("bStop").onclick = guard(() => control("stop"));
+$("bApply").onclick = guard(() => control(S.status === "paused" ? "resume" : "apply", true));
+$("bRestart").onclick = guard(async () => { if (isActive()) { await control("stop"); for (let i = 0; i < 40 && isActive(); i++) await new Promise((r) => setTimeout(r, 200)); } await startRun(); });
+$("bVizard").onclick = guard(async () => { const r = await api(`/api/runs/${S.run}/vizard`, { method: "POST", body: {} }); toast("Vizard started with " + r.file); });
+$("bCsv").onclick = () => { for (const label of Object.keys(S.watches)) window.open(`/api/runs/${S.run}/data.csv?label=${encodeURIComponent(label)}&token=${encodeURIComponent(token)}`); };
+function renderRuns() {
+  const box = $("runs"); box.textContent = "";
+  for (const r of S.runs) { const b = el("button", { className: r.status + (r.id === S.run ? " on" : ""), title: r.script }); b.append(el("span", { textContent: `#${Number(r.id)} ${r.status}` }), el("span", { textContent: r.script.split("/").pop().replace(/\.py$/, "").slice(0, 14) })); b.onclick = guard(() => loadRun(r.id, r.status)); box.append(b); }
+  if (!S.runs.length) box.append(el("div", { className: "empty-note", textContent: "No runs yet." }));
+}
+async function refreshRuns() { const st = await api("/api/state"); S.runs = st.runs; S.files = st.files; renderRuns(); renderFiles(); return st; }
+function showTab(name) { for (const b of $("outTabs").children) b.classList.toggle("on", b.dataset.tab === name); for (const id of ["console", "figures", "events"]) $(id).hidden = id !== name; }
+for (const b of $("outTabs").children) b.onclick = () => showTab(b.dataset.tab);
+
+// ---- plots
+const seriesKeys = () => Object.entries(S.watches).flatMap(([label, w]) => Object.keys(w.fields).map((f) => label + "." + f));
+function ensurePlots() { const keys = seriesKeys(); const valid = S.plots.filter((p) => keys.includes(p.key)); if (!valid.length) S.plots = keys.slice(0, 4).map((key) => ({ key, mode: "components" })); renderPlots(); }
+function renderPlots() {
+  const box = $("plots"); box.textContent = ""; const keys = seriesKeys();
+  $("plotsEmpty").hidden = keys.length > 0;
+  if (!keys.length) return;
+  S.plots.forEach((p, index) => {
+    if (!keys.includes(p.key)) p.key = keys[0];
+    const sel = el("select"); sel.setAttribute("aria-label", "Series"); for (const k of keys) sel.append(el("option", { value: k, textContent: k, selected: k === p.key }));
+    const mode = el("select"); mode.setAttribute("aria-label", "Mode"); mode.style.flex = "none"; for (const m of ["components", "magnitude"]) mode.append(el("option", { value: m, textContent: m, selected: m === p.mode }));
+    const bMax = el("button", { className: "icon", title: "Maximize / restore", innerHTML: ICON_MAX }); bMax.setAttribute("aria-label", "Maximize plot");
+    const bDel = el("button", { className: "icon", title: "Remove plot", innerHTML: ICON_MIN }); bDel.setAttribute("aria-label", "Remove plot");
+    const canvas = el("canvas"), legend = el("div", { className: "legend" });
+    const card = el("div", { className: "plot" }, el("div", { className: "bar" }, sel, mode, bMax, bDel), canvas, legend);
+    sel.onchange = () => { p.key = sel.value; store.set("plots", S.plots); draw(p); }; mode.onchange = () => { p.mode = mode.value; store.set("plots", S.plots); draw(p); };
+    bMax.onclick = () => { const on = !card.classList.contains("max"); for (const x of document.querySelectorAll(".max")) x.classList.remove("max"); if (on) card.classList.add("max"); requestAnimationFrame(drawAll); };
+    bDel.onclick = () => { S.plots.splice(index, 1); store.set("plots", S.plots); renderPlots(); };
+    canvas.onmousemove = (e) => { const r = canvas.getBoundingClientRect(); p.hover = (e.clientX - r.left) / r.width; draw(p); }; canvas.onmouseleave = () => { p.hover = null; draw(p); };
+    p.canvas = canvas; p.legend = legend; box.append(card);
+  });
+  store.set("plots", S.plots.map(({ key, mode }) => ({ key, mode }))); drawAll();
+}
+$("bAddPlot").onclick = () => { const keys = seriesKeys(); if (!keys.length) { toast("Run a script that calls watch(...) first."); return; } const used = new Set(S.plots.map((p) => p.key)); S.plots.push({ key: keys.find((k) => !used.has(k)) || keys[0], mode: "components" }); renderPlots(); };
+let drawQueued = false;
+function scheduleDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawAll(); }); } }
+function drawAll() { for (const p of S.plots) if (p.canvas) draw(p); }
+function niceTicks(lo, hi, n) { if (lo === hi) { lo -= 1; hi += 1; } const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), norm = raw / mag; const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag; const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(v); return out; }
+const fmtV = (v) => { const a = Math.abs(v); return a === 0 ? "0" : a >= 1e6 || a < 1e-3 ? v.toExponential(3) : a >= 100 ? v.toFixed(1) : v.toPrecision(4); };
+const fmtTick = (v) => { const a = Math.abs(v); return a === 0 ? "0" : a >= 1e5 || a < 1e-2 ? v.toExponential(1).replace("e+", "e") : a >= 100 ? v.toFixed(0) : String(Number(v.toPrecision(3))); };
+function draw(p) {
+  const canvas = p.canvas; if (!canvas || !canvas.isConnected) return;
+  const [label, field] = [p.key.slice(0, p.key.lastIndexOf(".")), p.key.slice(p.key.lastIndexOf(".") + 1)];
+  const w = S.watches[label]; const rows = w && w.fields[field] || []; const time = w ? w.time : [];
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const n = Math.min(rows.length, time.length);
+  let series = [], names = [];
+  if (n) {
+    const vec = Array.isArray(rows[0]);
+    if (!vec) { series = [rows]; names = [field]; }
+    else if (p.mode === "magnitude") { series = [rows.map((r) => Math.hypot(...r))]; names = ["|" + field + "|"]; }
+    else { const dim = rows[0].length; for (let k = 0; k < dim; k++) { series.push(rows.map((r) => r[k])); names.push(dim === 3 ? "xyz"[k] : dim === 4 ? "0123"[k] : String(k + 1)); } }
+  }
+  const L = 66, R = 10, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+  let lo = Infinity, hi = -Infinity; for (const s of series) for (let i = 0; i < n; i++) { const v = s[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!isFinite(lo)) { lo = 0; hi = 1; } if (lo === hi) { lo -= Math.abs(lo) * 0.01 + 1e-9; hi += Math.abs(hi) * 0.01 + 1e-9; }
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const t0 = n ? time[0] : 0, t1 = Math.max(n ? time[n - 1] : 1, S.stop || 0) || 1;
+  const X = (t) => L + (t - t0) / ((t1 - t0) || 1) * pw, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * ph;
+  g.font = "11px " + getComputedStyle(document.body).fontFamily; g.strokeStyle = "#1c2633"; g.fillStyle = "#8a9bb0"; g.lineWidth = 1;
+  g.textAlign = "right"; g.textBaseline = "middle"; for (const v of niceTicks(lo, hi, 4)) { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(fmtTick(v), L - 6, y); }
+  const unit = t1 - t0 > 2 * 86400 ? [86400, "d"] : t1 - t0 > 2 * 3600 ? [3600, "h"] : t1 - t0 > 120 ? [60, "min"] : [1, "s"];
+  g.textAlign = "center"; g.textBaseline = "top"; for (const v of niceTicks(t0 / unit[0], t1 / unit[0], 5)) { const x = X(v * unit[0]); g.fillText(fmtTick(v) + " " + unit[1], x, H - B + 6); }
+  g.lineWidth = 1.6; g.lineJoin = "round";
+  series.forEach((s, k) => { g.strokeStyle = COLORS[k % COLORS.length]; g.beginPath(); const stride = Math.max(1, Math.floor(n / (pw * 2))); for (let i = 0; i < n; i += stride) { const x = X(time[i]), y = Y(s[i]); if (i) g.lineTo(x, y); else g.moveTo(x, y); } if (n) g.lineTo(X(time[n - 1]), Y(s[n - 1])); g.stroke(); });
+  let at = n - 1;
+  if (p.hover !== null && p.hover !== undefined && n) { const t = t0 + ((p.hover * W - L) / pw) * (t1 - t0); let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (time[m] < t) a = m; else b = m; } at = Math.abs(time[a] - t) < Math.abs(time[b] - t) ? a : b; const x = Math.round(X(time[at])) + 0.5; g.strokeStyle = "#ffffff"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); }
+  p.legend.textContent = "";
+  if (!n) { p.legend.textContent = "waiting for data…"; return; }
+  p.legend.append(el("span", { textContent: "T+ " + fmtT(time[at]) }));
+  series.forEach((s, k) => { const sw = el("i"); sw.style.background = COLORS[k % COLORS.length]; p.legend.append(el("span", {}, sw, names[k] + " " + fmtV(s[at]))); });
+}
+window.addEventListener("resize", scheduleDraw);
+
+// ---- start-up
+async function refresh() { const st = await refreshRuns(); $("bExamples").textContent = st.examples.installed ? `Basilisk examples (${st.examples.scenarios})` : "Get Basilisk examples"; return st; }
+(async () => {
+  applyLayout(); setStatus("idle");
+  if (!token) { logLine("Open the dashboard with the full URL printed in the terminal (it contains the access token).", "err"); return; }
+  try {
+    const st = await refresh();
+    document.title = "Basilisk Dashboard · " + st.workspace.split(/[\\/]/).pop();
+    const wanted = store.get("file", null); const first = st.files.find((f) => f.path === wanted) || st.files.find((f) => f.path.endsWith(".py") && !f.path.includes("/")) || st.files[0];
+    if (first) await openFile(first.path);
+    const active = st.runs.find((r) => r.id === st.active) || st.runs[0];
+    if (active) await loadRun(active.id, active.status);
+    logLine(`[dashboard] basilisk-mcp ${st.version} · workspace ${st.workspace} · python ${st.python}`, "note");
+  } catch (e) { logLine(e.message, "err"); }
+})();
+</script>
+</body>
+</html>

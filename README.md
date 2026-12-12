@@ -109,6 +109,17 @@ should see Claude call tools such as `list_templates` and `create_session`.
 Prefer Claude Code, a config file, or the HTTP transport? See
 [docs/connecting-claude.md](docs/connecting-claude.md).
 
+## Dashboard
+
+Prefer buttons to chat? `basilisk-mcp dashboard` opens a local page where you edit a
+Basilisk script, press Run, and watch the console, figures, live plots and timeline while
+you tune parameters. It runs Basilisk's official example scenarios unmodified and needs
+no Claude account. See [docs/dashboard.md](docs/dashboard.md).
+
+```
+basilisk-mcp dashboard
+```
+
 ## One-click scenarios
 
 Run a scenario and open it in Vizard without opening a chat:

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `basilisk-mcp dashboard`: a local web dashboard to edit and run Basilisk scripts with a
+  console, matplotlib figures, live plots, a timeline, a parameter panel and run history.
+  Panels can be maximized and hidden.
+- `basilisk_mcp.dash`: optional helpers (`param`, `watch`, `run`, `event`, `on_change`,
+  `vizard`) that connect a script to the dashboard and are inert outside it.
+- The dashboard can copy or download Basilisk's official example scenarios into the
+  workspace and runs them unmodified.
+
 ## 0.5.0 — 2026-11-29
 
 * New module `atmospheric_drag`: Basilisk's ExponentialAtmosphere plus DragDynamicEffector (cannonball drag, Earth).

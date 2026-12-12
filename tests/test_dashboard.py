@@ -1,0 +1,135 @@
+"""Dashboard: workspace safety, parameter scan, and running a script end to end."""
+
+import time
+
+import pytest
+from starlette.testclient import TestClient
+
+from basilisk_mcp.config import Settings
+from basilisk_mcp.dashboard.app import Workspace, create_app, ensure_starter, scan_params
+
+TOKEN = "test-token"
+
+
+@pytest.fixture
+def client(tmp_path):
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    app = create_app(Settings(data_dir=tmp_path / "data"), workspace, token=TOKEN, allowed_hosts=("testserver",))
+    with TestClient(app, headers={"X-Dash-Token": TOKEN}) as test_client:
+        test_client.workspace = workspace
+        yield test_client
+
+
+def wait_for_exit(client, run_id, timeout=60.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        data = client.get(f"/api/runs/{run_id}/events").json()
+        if data["run"]["status"] not in ("starting", "running", "paused"):
+            return data
+        time.sleep(0.1)
+    raise AssertionError("run did not finish")
+
+
+def test_api_needs_token_and_known_host(client):
+    assert client.get("/api/state", headers={"X-Dash-Token": "wrong"}).status_code == 401
+    assert client.get("/api/state", headers={"Host": "evil.example"}).status_code == 403
+    assert client.get("/api/state").status_code == 200
+    assert client.get("/").status_code == 200
+
+
+def test_workspace_rejects_paths_outside(client, tmp_path):
+    (tmp_path / "secret.py").write_text("x = 1", encoding="utf-8")
+    assert client.get("/api/file", params={"path": "../secret.py"}).status_code == 400
+    assert client.put("/api/file", json={"path": "../evil.py", "content": "x"}).status_code == 400
+    assert client.put("/api/file", json={"path": "tool.exe", "content": "x"}).status_code == 400
+    with pytest.raises(Exception):
+        Workspace(tmp_path / "ws").resolve("")
+
+
+def test_file_round_trip_and_create_guard(client):
+    assert client.put("/api/file", json={"path": "sub/a.py", "content": "x = 1\n", "create": True}).status_code == 200
+    assert client.put("/api/file", json={"path": "sub/a.py", "content": "y", "create": True}).status_code == 409
+    assert client.get("/api/file", params={"path": "sub/a.py"}).json()["content"] == "x = 1\n"
+    assert {"path": "sub/a.py", "editable": True} in client.get("/api/state").json()["files"]
+
+
+def test_scan_params_reads_literals_only():
+    source = (
+        'from basilisk_mcp import dash\n'
+        'a = param("dt_s", 10.0, min=0.1, max=60, description="step")\n'
+        'b = dash.param("name", "leo", on_change=print)\n'
+        'c = param(key, 1.0)\n'
+        'd = param("bad", compute())\n'
+    )
+    found = {p["name"]: p for p in scan_params(source)}
+    assert set(found) == {"dt_s", "name"}
+    assert found["dt_s"]["min"] == 0.1 and found["dt_s"]["description"] == "step"
+    assert found["name"]["live"] is True
+    assert scan_params("def broken(:") == []
+
+
+def test_run_streams_logs_events_figures_and_params(client):
+    script = (
+        "import matplotlib.pyplot as plt\n"
+        "from basilisk_mcp.dash import event, param, active\n"
+        "gain = param('gain', 1.5)\n"
+        "print('gain', gain, 'active', active())\n"
+        "event('burn', 12.5)\n"
+        "plt.figure(); plt.plot([0, 1], [0, gain]); plt.title('response'); plt.show()\n"
+    )
+    client.put("/api/file", json={"path": "demo.py", "content": script})
+    run = client.post("/api/runs", json={"path": "demo.py", "params": {"gain": 4}}).json()
+    data = wait_for_exit(client, run["id"])
+    assert data["run"]["status"] == "ok", data["events"]
+    kinds = [e["t"] for e in data["events"]]
+    assert {"started", "param", "event", "figure", "exit"} <= set(kinds)
+    assert any(e["t"] == "log" and e["text"] == "gain 4.0 active True" for e in data["events"])
+    figure = next(e for e in data["events"] if e["t"] == "figure")
+    image = client.get(f"/api/runs/{run['id']}/files/{figure['file']}")
+    assert image.status_code == 200 and image.content[:4] == b"\x89PNG"
+    assert client.get(f"/api/runs/{run['id']}/files/run.json").status_code == 200
+    assert client.get(f"/api/runs/{run['id']}/files/events.jsonl").status_code == 404
+
+
+def test_failed_script_shows_only_the_users_traceback(client):
+    client.put("/api/file", json={"path": "bad.py", "content": "raise ValueError('boom')\n"})
+    run = client.post("/api/runs", json={"path": "bad.py"}).json()
+    data = wait_for_exit(client, run["id"])
+    text = "\n".join(e["text"] for e in data["events"] if e["t"] == "log")
+    assert data["run"]["status"] == "failed" and "ValueError: boom" in text
+    assert "runpy" not in text and "launch.py" not in text
+
+
+def test_stop_ends_a_script_that_ignores_the_dashboard(client):
+    client.put("/api/file", json={"path": "sleepy.py", "content": "import time\nprint('zzz')\ntime.sleep(120)\n"})
+    run = client.post("/api/runs", json={"path": "sleepy.py"}).json()
+    assert client.post("/api/runs", json={"path": "sleepy.py"}).status_code == 409
+    time.sleep(1.0)
+    assert client.post(f"/api/runs/{run['id']}/control", json={"action": "stop"}).status_code == 200
+    data = wait_for_exit(client, run["id"], timeout=20)
+    assert data["run"]["status"] == "stopped"
+    assert client.post(f"/api/runs/{run['id']}/control", json={"action": "stop"}).status_code == 409
+
+
+def test_only_python_scripts_run(client):
+    client.put("/api/file", json={"path": "ctrl.cpp", "content": "int main(){}\n"})
+    assert client.post("/api/runs", json={"path": "ctrl.cpp"}).status_code == 400
+    assert client.post("/api/runs", json={"path": "missing.py"}).status_code == 400
+
+
+@pytest.mark.basilisk
+def test_starter_scenario_streams_live_data_and_csv(client):
+    pytest.importorskip("Basilisk")
+    ensure_starter(client.workspace)
+    run = client.post("/api/runs", json={"path": "starter_orbit.py", "params": {"orbits": 1}}).json()
+    data = wait_for_exit(client, run["id"], timeout=120)
+    assert data["run"]["status"] == "ok", [e for e in data["events"] if e["t"] == "log"]
+    total = data["total"]
+    events = []
+    while len(events) < total:
+        events += client.get(f"/api/runs/{run['id']}/events", params={"from": len(events)}).json()["events"]
+    assert sum(e["t"] == "data" for e in events) >= 100
+    assert events[-1]["t"] == "exit"
+    csv = client.get(f"/api/runs/{run['id']}/data.csv", params={"label": "spacecraft"}).text.splitlines()
+    assert csv[0] == "time_s,r_BN_N_1,r_BN_N_2,r_BN_N_3,v_BN_N_1,v_BN_N_2,v_BN_N_3" and len(csv) > 100
