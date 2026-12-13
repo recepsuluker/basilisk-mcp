@@ -5,8 +5,9 @@
 <h1 align="center">basilisk-mcp</h1>
 
 <p align="center">
-  <b>Talk to <a href="https://github.com/AVSLab/basilisk">Basilisk</a>.</b> Plan orbits and tune spacecraft attitude control
-  in plain language, with real Basilisk simulations and 3-D playback in Vizard.
+  <b>Talk to <a href="https://github.com/AVSLab/basilisk">Basilisk</a>, or drive it from a dashboard.</b> Plan orbits and tune
+  spacecraft attitude control in plain language, or edit, run and plot your own Basilisk scripts in the browser,
+  with real Basilisk simulations and 3-D playback in Vizard.
 </p>
 
 <p align="center">
@@ -31,6 +32,22 @@ in 3-D.
 Claude answers with numbers you can check (settling time 418 s → 376 s, final error
 0.138° → 0.002°), an explanation (the wheels saturate at 0.2 N·m), a comparison
 plot, Vizard open on your screen, and, if you ask, the exact Python script it ran.
+
+## Two ways to work
+
+| | Chat with Claude | Dashboard |
+|---|---|---|
+| **You do** | describe the problem in plain language | edit a script, press **Run** |
+| **You get** | a validated scenario, results, plots, the exact script | console, figures, live plots, timeline, tunable parameters |
+| **Runs** | catalogued Basilisk modules assembled by Claude | any Basilisk Python script, including the 100+ official examples |
+| **Needs** | the Claude desktop app | only a browser |
+| **Start** | `basilisk-mcp install-claude` | `basilisk-mcp dashboard` |
+
+<p align="center">
+  <img src="docs/images/dashboard.png" width="100%" alt="The dashboard after running an orbit script: code editor, console, timeline, live position and velocity plots and the parameter panel">
+</p>
+<p align="center"><sub>The dashboard after a run: your script on the left, live plots of the recorded messages, a timeline
+with the events the script marks, and the parameters it declares.</sub></p>
 
 ## What you can ask
 
@@ -111,14 +128,49 @@ Prefer Claude Code, a config file, or the HTTP transport? See
 
 ## Dashboard
 
-Prefer buttons to chat? `basilisk-mcp dashboard` opens a local page where you edit a
-Basilisk script, press Run, and watch the console, figures, live plots and timeline while
-you tune parameters. It runs Basilisk's official example scenarios unmodified and needs
-no Claude account. See [docs/dashboard.md](docs/dashboard.md).
+Prefer buttons to chat? The dashboard is a local page for the edit, run, look, adjust loop
+that Basilisk users otherwise do in a terminal. It needs no Claude account.
 
 ```
 basilisk-mcp dashboard
 ```
+
+A browser tab opens on a starter orbit scenario. Press **Run**.
+
+* **Runs what you already have.** Any Basilisk Python script runs unmodified, from its own
+  folder. *Get Basilisk examples* brings the official example scenarios into the workspace.
+* **Figures without windows.** Every matplotlib figure the script shows appears on the page.
+* **Vizard in one click.** If the script calls `enableUnityVisualization`, the run records a
+  Vizard file even when the script leaves `saveFile` out, and *Open in Vizard* plays it.
+* **Live plots and a timeline** for scripts that add two lines: `watch(...)` a message and
+  advance the simulation with `run(sim, stop_time)`. Pause, resume and stop work between chunks.
+* **Parameters panel.** Values declared with `param("name", default)` become inputs. Change
+  them and restart, or change *live* parameters while the run is paused.
+* **Your layout.** Every panel can be maximized or hidden; presets switch between code,
+  visualization and analysis views. Earlier runs stay in the history.
+
+<p align="center">
+  <img src="docs/images/dashboard-example.png" width="49%" alt="An official Basilisk example scenario run unmodified, with its matplotlib figures shown on the page">
+  <img src="docs/images/dashboard-plots.png" width="49%" alt="The visualization layout: timeline and four live plots with the parameter panel">
+</p>
+<p align="center"><sub>Left: Basilisk's <code>scenarioFormationBasic.py</code>, unmodified, with its figures and a recorded
+Vizard file. Right: the visualization layout with live plots of position and velocity.</sub></p>
+
+```python
+from basilisk_mcp.dash import event, param, run, watch
+
+dt = param("dt_s", 10.0, min=0.1, max=60)                 # shows up in the Parameters panel
+...
+watch(sim, "dynTask", sc.scStateOutMsg, ["r_BN_N", "v_BN_N"], label="spacecraft")
+sim.InitializeSimulation()
+event("TLI burn", 1200.0)                                  # marker on the timeline
+run(sim, 6000.0)                                           # live plots, pause, resume, stop
+```
+
+These helpers do nothing special outside the dashboard, so the same script still runs with
+plain `python`. If Basilisk lives in another Python environment, point the dashboard at it:
+`basilisk-mcp --python path/to/python dashboard`. Full guide:
+[docs/dashboard.md](docs/dashboard.md).
 
 ## One-click scenarios
 
@@ -149,6 +201,7 @@ Put these behind desktop shortcuts and each scenario is a double-click:
 | **Templates** | `basic_orbit`, `attitude_feedback_torque`, `attitude_feedback_rw` (mirroring the official Basilisk examples), `nadir_pointing_rw`, `hohmann_transfer` and `drag_decay` |
 | **Results** | settling time, final error, wheel speed vs. limit, orbit elements, J2 secular rates, energy drift, drag decay rate vs. theory, total Δv and propellant estimate, plots, CSV |
 | **3-D** | any run can record a Vizard file and open it with one call, command or click |
+| **Dashboard** | local web page: code editor, run control, console, matplotlib figures, live plots with CSV export, timeline, parameter panel, run history, Basilisk's official examples |
 
 Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules.md) ·
 [Vizard](docs/vizard.md) · [configuration](docs/configuration.md).
@@ -162,11 +215,14 @@ Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules
   `scenarioAttitudeFeedbackRW.py` (attitude error, wheel speeds, motor torques) and
   `scenarioBasicOrbit.py` (position and velocity) from the unmodified Basilisk
   examples, check J2 drift against analytic theory, and verify integrator accuracy.
-  More than 100 tests run on Windows, macOS and Linux.
+  More than 150 tests run on Windows, macOS and Linux.
 * **Safe by design.** Claude can only assemble catalogued Basilisk modules with
   validated, unit-explicit parameters. No tool runs arbitrary code or touches files
   outside the server's data folder, and every run is an isolated, time- and
   memory-limited process. See [SECURITY.md](SECURITY.md).
+* **The dashboard is your own terminal in a browser.** It runs the scripts you open, with
+  your privileges, so it listens on this computer only and every request needs the
+  token from its start-up URL.
 
 ## Troubleshooting
 
@@ -175,6 +231,7 @@ Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules
 | Claude doesn't use the basilisk tools | Run `basilisk-mcp install-claude` again, then quit Claude from the tray/menu-bar icon and restart it. Older chats may not see new tools: open a new chat. |
 | No *Developer* section in Claude's settings | Not needed: `install-claude` edits the configuration file for you. |
 | `doctor` says Basilisk can't be imported | Install it in the same environment: `pip install bsk`. |
+| A dashboard run fails with `No module named 'Basilisk'` | Start it with the Python that has Basilisk: `basilisk-mcp --python path/to/python dashboard`. |
 | Vizard doesn't open | `basilisk-mcp vizard --find`; unzip Vizard to your home folder as `Vizard`, or set `vizard_path` ([docs/vizard.md](docs/vizard.md)). |
 
 More in [docs/connecting-claude.md](docs/connecting-claude.md#8-troubleshooting).
@@ -193,10 +250,13 @@ pip install -e ".[dev]" && pytest
 
 ## Roadmap
 
-Atmospheric drag and orbit lifetime · thrusters and maneuvers (Δv, Hohmann) · SPICE
-ephemerides and third-body gravity · sensor noise models · eclipses and power ·
-ground-station access · Monte Carlo studies · live Vizard streaming. Ideas and pull
-requests are welcome.
+**Done:** atmospheric drag and orbit decay · impulsive maneuvers and Hohmann planning ·
+the dashboard.
+
+**Next:** a 3-D view and ground track in the dashboard · ground-station access and eclipse
+reports · mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
+building C/C++ modules from the dashboard · a standalone launcher for Windows, macOS and
+Linux · sensor noise models · Monte Carlo studies. Ideas and pull requests are welcome.
 
 ## Acknowledgements
 

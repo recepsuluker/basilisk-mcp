@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-13
 
 - `basilisk-mcp dashboard`: a local web dashboard to edit and run Basilisk scripts with a
   console, matplotlib figures, live plots, a timeline, a parameter panel and run history.
@@ -8,7 +8,9 @@
 - `basilisk_mcp.dash`: optional helpers (`param`, `watch`, `run`, `event`, `on_change`,
   `vizard`) that connect a script to the dashboard and are inert outside it.
 - The dashboard can copy or download Basilisk's official example scenarios into the
-  workspace and runs them unmodified.
+  workspace and runs them unmodified. Scripts that call `enableUnityVisualization`
+  without `saveFile` get a Vizard file recorded for *Open in Vizard*.
+- README and docs: dashboard guide and screenshots; installation through pipx or pip.
 
 ## 0.5.0 — 2026-11-29
 

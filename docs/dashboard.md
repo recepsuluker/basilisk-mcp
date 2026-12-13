@@ -12,6 +12,15 @@ basilisk-mcp dashboard path/to/folder # use your own project folder
 
 The command prints a URL that contains an access token and opens it in the browser.
 
+![The dashboard after running an orbit script](images/dashboard.png)
+
+If Basilisk is installed in a different Python environment than basilisk-mcp, name that
+interpreter; the dashboard itself keeps running where it is and only your scripts use it:
+
+```
+basilisk-mcp --python path/to/python dashboard
+```
+
 ## What is on the page
 
 | Panel | What it does |
@@ -20,7 +29,7 @@ The command prints a URL that contains an access token and opens it in the brows
 | Code editor | Edit and save (`Ctrl+S`). `Ctrl+Enter` runs the open script. C/C++ sources can be edited; only Python scripts are run. |
 | Console / Figures / Events | Script output, every matplotlib figure the script shows, and timeline events. |
 | Timeline | Simulated time and the events the script marks. |
-| Live plots | Messages the script watches, updated while the simulation runs. CSV export. |
+| Plots | Messages the script watches, updated live while the simulation runs, with CSV export. For scripts without live data, the matplotlib figures are shown here too; click one to enlarge it. |
 | Parameters | Values the script declares with `param(...)`. |
 | Runs | Earlier runs; click one to see its output again. |
 
@@ -34,6 +43,8 @@ from its own folder. `plt.show()` does not open windows; the figures are saved a
 in the *Figures* tab. *Stop* terminates the process. If the script calls
 `vizSupport.enableUnityVisualization` without `saveFile` (as most official examples do),
 a Vizard file is recorded in the run folder, so *Open in Vizard* works after the run.
+
+![An official Basilisk example run unmodified](images/dashboard-example.png)
 
 ## Connecting a script to the dashboard
 
@@ -62,6 +73,8 @@ Outside the dashboard these helpers do nothing special: `param` returns the defa
 
 Parameters without an `on_change` handler take effect the next time the script starts
 (*Restart with these values*).
+
+![The visualization layout with four live plots](images/dashboard-plots.png)
 
 ## Security
 
