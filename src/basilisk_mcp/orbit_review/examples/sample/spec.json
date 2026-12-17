@@ -1,0 +1,8 @@
+{
+  "example": true,
+  "altitude_km": 450,
+  "inclination_deg": 51.6,
+  "peak_deg": 4.3,
+  "peak_s": 900,
+  "reference": "Synthetic attitude error, body axes fixed in ECI"
+}

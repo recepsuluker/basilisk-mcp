@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Orbit Review · Fleet Studio</title><style>@@CSS@@</style></head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="12" fill="none" stroke="#f0f6ff" stroke-width="2.7"/><ellipse transform="rotate(-37 20 20)" cx="20" cy="20" rx="21.4" ry="5.1" stroke="#5ce6d1" stroke-width="2" fill="none"/><circle cx="34" cy="8" r="3.2" fill="#62ffdc"/></svg> Orbit <span>Review</span></div>
+<nav id="nav" aria-label="Workspaces"></nav>
+<div class="row actions"><button class="fleetMobile" data-act="fleet:manage" data-ico="layers">Fleet</button><button data-act="import" data-ico="folder">Open recording</button><button class="primary" data-act="assistant" data-ico="ai">Assistant</button><button data-act="info" class="square" aria-label="Help and sources" data-ico="help"></button></div>
+</header>
+<div id="toast" role="status" hidden></div>
+<main>
+<aside id="tree"></aside>
+<section id="middle">
+<div id="scene"><canvas id="space" aria-label="Interactive mission view at selected time"></canvas>
+<div class="sceneHead"><div class="title"><div class="tag" id="origin"></div><h1 id="activeName"></h1><div id="modeText"></div></div>
+<div id="camTools" class="row"></div></div>
+<div id="camZoom"></div><div id="sceneKey"></div><div id="sceneScale"></div>
+<div id="sceneFlag" hidden></div><div id="camMenu" hidden></div>
+</div>
+<div id="lab" hidden></div><div id="operations" hidden></div>
+</section>
+<aside id="metrics"></aside>
+</main>
+<section id="timeline">
+<div class="playrow">
+<div class="row" id="transport"><button data-act="restart" data-ico="restart" aria-label="Start"></button><button data-act="prev" data-ico="prev" aria-label="Previous sample"></button><button id="play" class="play" data-act="play" aria-label="Play"></button><button data-act="next" data-ico="next" aria-label="Next sample"></button><select id="speed" aria-label="Playback speed"><option>1×</option><option>5×</option><option selected>30×</option><option>60×</option><option>120×</option><option>600×</option></select></div>
+<div id="timeBox"><b id="current"></b><span id="end"></span></div>
+<div class="row mini"><button data-act="pin" data-ico="pin">Mark</button><button data-act="params" data-ico="tune">Parameters</button><button data-act="report" data-ico="export">Report</button></div></div>
+<div id="trackgrid"><div class="tracknames"><div>Time</div><div>Ground station</div><div>Eclipse</div><div>Attitude</div></div><div id="lanes"><canvas id="linechart" aria-label="Ground station passes, eclipses and attitude events"></canvas><input type="range" id="scrub" step="any" aria-label="Simulation time"></div></div>
+</section>
+<dialog id="modal"><div id="modalHead"><h2 id="modalTitle"></h2><button class="square" data-act="close" data-ico="close" aria-label="Close"></button></div><div id="modalContent"></div></dialog>
+<div hidden><input type="file" id="gpFile" accept=".json,.csv,.tle,.txt"><input type="file" id="scenarioFile" accept=".json"><input type="file" id="uplinkFile"><input type="file" id="healthFile" accept=".csv"><input type="file" id="loadA" accept=".bin,.npz,.json,.jsonl" multiple><input type="file" id="loadB" accept=".bin,.npz,.json,.jsonl" multiple><input type="file" id="shape" accept=".obj"><pre id="notice">@@NOTICE@@</pre></div>
+<script>
+'use strict';
+const GEOM=@@GEOM@@,earthUrl='data:image/jpeg;base64,@@EARTH@@';
+@@APP@@
+</script>
+</body></html>
