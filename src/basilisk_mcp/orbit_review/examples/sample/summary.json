@@ -1,0 +1,15 @@
+{
+  "source": "Generated circular test, not a flight",
+  "gravity": {
+    "primary": {
+      "central_body": "earth",
+      "mu_m3ps2": 398600436000000.0,
+      "radius_m": 6378136.6
+    }
+  },
+  "recorders": {
+    "state": {
+      "source": "DEMO-450.scStateOutMsg"
+    }
+  }
+}

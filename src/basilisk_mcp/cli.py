@@ -412,6 +412,15 @@ def cmd_dashboard(args) -> int:
     return 0
 
 
+def cmd_orbit_review(args) -> int:
+    """Open the independent Orbit Review viewer or serve its optional MCP tools."""
+    from .orbit_review.review import launch
+
+    settings = load_settings(args.config, data_dir=args.data_dir, python=args.python)
+    args.data_dir = settings.data_dir
+    return launch(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="basilisk-mcp", description="MCP server for the Basilisk astrodynamics framework")
     parser.add_argument("--version", action="version", version=f"basilisk-mcp {__version__}")
@@ -461,6 +470,12 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument("--port", type=int, default=8787)
     dashboard.add_argument("--no-browser", action="store_true", help="do not open the browser")
     dashboard.set_defaults(func=cmd_dashboard)
+
+    from .orbit_review.review import add_arguments as add_orbit_review_arguments
+
+    orbit_review = sub.add_parser("orbit-review", help="open Orbit Review, an optional AI-assisted mission viewer")
+    add_orbit_review_arguments(orbit_review)
+    orbit_review.set_defaults(func=cmd_orbit_review)
 
     token = sub.add_parser("token", help="print a random bearer token for the HTTP transport")
     token.set_defaults(func=cmd_token)

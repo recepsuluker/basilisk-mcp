@@ -172,6 +172,30 @@ plain `python`. If Basilisk lives in another Python environment, point the dashb
 `basilisk-mcp --python path/to/python dashboard`. Full guide:
 [docs/dashboard.md](docs/dashboard.md).
 
+## Orbit Review — optional mission viewer
+
+Orbit Review Fleet is an independent English-language browser viewer for completed
+Basilisk simulations and satellite constellation analysis. It complements Vizard
+without changing the existing dashboard or simulation tools.
+
+From a clone, install with `pip install -e .`, then run:
+
+```bash
+basilisk-mcp orbit-review             # interactive fleet and local run history
+basilisk-mcp orbit-review --latest    # newest completed recording
+basilisk-mcp orbit-review --export-html OrbitReview-Fleet.html
+```
+
+Explore 3D orbits, Walker Delta constellations (up to 1,584 shell satellites),
+SGP4 catalogs, ground tracks, attitude, A/B comparisons, Monte Carlo, simulated
+uplink/downlink and telemetry. The optional Assistant supports local numerical
+answers, copy-to-chat, a separate read-only MCP server and explicitly approved
+OpenAI/Anthropic API requests. No model account is needed for offline analysis.
+
+See the [Orbit Review guide](docs/orbit-review.md) for installation, supported
+records, AI setup, validation and limitations. Communications are simulations,
+not live satellite operations. Live model access still requires user-side testing.
+
 ## One-click scenarios
 
 Run a scenario and open it in Vizard without opening a chat:
