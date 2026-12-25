@@ -19,6 +19,19 @@ since you read it, the call fails with `CONFLICT` instead of overwriting.
 | `describe_module_type` | `module_type` | parameters (kind, unit, default, bounds), ports, recordable variables |
 | `list_templates` | – | ready-made scenarios with their Basilisk example and suggested duration |
 | `plan_hohmann` | `central_body`, `from_altitude_km`, `to_altitude_km`, `start_time_s`, `dt_s=10` | two-burn transfer between circular orbits: delta-v, transfer time and the `burn_times_s` / `burn_dv_prn_mps` to give an `impulsive_maneuvers` module; runs nothing |
+| `delta_v_budget` | `central_body`, `maneuvers`, `margin_percent=0`, `isp_s?`, `initial_mass_kg?` or `dry_mass_kg?`, `available_propellant_kg?` | delta-v and propellant per burn, margin, total, remaining delta-v and `feasible`; runs nothing. Maneuver formats below |
+
+`delta_v_budget` takes 1 to 50 maneuvers, each `{"type": ..., <fields>, "name"?: ...}`:
+
+| `type` | Fields |
+|---|---|
+| `hohmann` | `from_altitude_km`, `to_altitude_km` |
+| `bielliptic` | `from_altitude_km`, `to_altitude_km`, `via_altitude_km` |
+| `plane_change` | `altitude_km`, `plane_change_deg` |
+| `combined` | `from_altitude_km`, `to_altitude_km`, `plane_change_deg` (split optimally between the burns) |
+| `phasing` | `altitude_km`, `phase_angle_deg` (positive: the target is ahead), `revolutions` |
+| `deorbit` | `altitude_km`, `perigee_altitude_km` |
+| `custom` | `dv_mps` |
 
 ## Sessions
 

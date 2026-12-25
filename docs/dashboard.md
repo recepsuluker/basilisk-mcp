@@ -31,6 +31,7 @@ basilisk-mcp --python path/to/python dashboard
 | Timeline | Simulated time and the events the script marks. |
 | Plots | Messages the script watches, updated live while the simulation runs, with CSV export. For scripts without live data, the matplotlib figures are shown here too; click one to enlarge it. |
 | Parameters | Values the script declares with `param(...)`. |
+| Delta-V | A budget planner (transfers, plane changes, phasing, deorbit, margin, propellant) and, under *Executed*, the burns of the selected run. |
 | Runs | Earlier runs; click one to see its output again. |
 
 Every panel has a maximize button and a hide button; the *Layout* menu brings panels
@@ -66,6 +67,9 @@ run(sim, 6000.0)                                      # instead of ConfigureStop
 | `watch(sim, task, message, fields, label=, sample_s=)` | Creates a recorder, adds it to the task, streams the fields to the live plots, and returns the recorder. |
 | `run(sim, stop_time_s, start_time_s=0, chunks=200)` | Advances the simulation in chunks; between chunks plots update and Pause, Resume, Stop and live parameter changes are handled. Returns `False` after Stop. |
 | `event(name, time_s)` | Marks a moment on the timeline. |
+| `environment(epoch_utc)` | States the UTC date of simulation time 0, for example `"2026-12-25T02:00:00Z"`. Orbit Review computes Earth rotation and the Sun direction from it. |
+| `apply_burn(sc, name, time_s, dv_prn_mps, isp_s=, mass_kg=)` | Changes the spacecraft's velocity between two `run` calls by [prograde, radial, normal] m/s and reports the burn. Returns the delta-v. |
+| `burn(name, time_s, dv_mps, dv_prn_mps=, isp_s=, mass_kg=)` | Only reports a burn the script performs itself. |
 | `vizard(sim, task, spacecraft)` | Records a Vizard file so *Open in Vizard* works for the run. |
 
 Outside the dashboard these helpers do nothing special: `param` returns the default and
@@ -75,6 +79,33 @@ Parameters without an `on_change` handler take effect the next time the script s
 (*Restart with these values*).
 
 ![The visualization layout with four live plots](images/dashboard-plots.png)
+
+## Delta-V
+
+![The Delta-V planner with a transfer to geostationary orbit](images/delta-v.png)
+
+Add maneuvers, enter mass, specific impulse and margin, and press *Calculate*. The propellant is computed burn by burn
+with the rocket equation; with the propellant on board given, the panel says whether it is enough and what is left.
+Claude uses the same calculation through the `delta_v_budget` tool.
+
+The budget assumes impulsive burns, circular start and target orbits, and two-body motion around a spherical body.
+Finite-burn, gravity and drag losses are not included; cover them with the margin.
+
+*Executed* lists the burns of the selected run, with propellant when the script gives `isp_s` and `mass_kg`.
+`apply_burn` changes the velocity, not the simulated mass, and the time must be a multiple of the integration step.
+If several spacecraft burn in one run, the totals add them up.
+
+## Open in Orbit Review
+
+![Ground track, coverage and station passes of a dashboard run](images/orbit-review-ground.png)
+
+After a run, *Open in Orbit Review* shows it on a 3-D Earth. The script must watch `r_BN_N` (and `v_BN_N`) of an
+Earth-orbiting spacecraft or record a Vizard file. Call `environment(epoch_utc)` to fill in the ground track, station
+passes and eclipses. These come from sidereal time and an analytic Sun position, not from recorded data, and are
+labeled *Computed*. Precession is neglected, which shifts longitudes by about 0.35° in 2026 if the simulation uses
+J2000 axes.
+
+The button works on the computer that runs the dashboard. See the [Orbit Review guide](orbit-review.md).
 
 ## Security
 

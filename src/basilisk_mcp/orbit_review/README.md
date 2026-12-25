@@ -6,10 +6,10 @@ Orbit Review is an independent, local browser-based viewer for Basilisk recordin
 
 ## Quick start
 
-From a clone of this repository, install in a Python 3.11+ virtual environment:
+Orbit Review ships with basilisk-mcp (Python 3.11+):
 
 ```bash
-pip install -e .
+pipx install "basilisk-mcp[basilisk]"
 basilisk-mcp orbit-review
 ```
 
@@ -21,7 +21,7 @@ basilisk-mcp orbit-review --run s01234567/r001 --time 860
 basilisk-mcp --data-dir /path/to/data orbit-review --latest
 ```
 
-Use the actual session/run ID from the history. Dashboard run IDs have the form `dashboard/<id>`. The ordinary Basilisk configuration and data-directory precedence are respected. Vizard, the existing dashboard and Basilisk's simulation services are unchanged.
+Use the actual session/run ID from the history. Dashboard run IDs have the form `dashboard/<id>`. The ordinary Basilisk configuration and data-directory precedence are respected. After a dashboard run, the **Open in Orbit Review** button opens it directly.
 
 To create one self-contained HTML file for offline use:
 
@@ -83,7 +83,9 @@ Timestamps are seconds from the run origin and must increase. Battery values are
 
 For Basilisk runs, select the files from one run together: `vizard.bin`, `results.npz`, `spec.json` and `summary.json`. For dashboard runs, `events.jsonl` and `params.json` are also supported. BIN or NPZ can be imported alone. The reader supports a bounded subset of Vizard's length-prefixed Protobuf records and C-order 32/64-bit little-endian numeric NPY arrays inside NPZ. No pickle or object arrays. Limits: 128 MiB per import, up to 240,000 samples per spacecraft, up to 240,000 total spacecraft frames in BIN. The supported central body is Earth. Source units are m, m/s, rad/s, Nm and seconds (BIN timestamps are ns); display uses km, km/s, degrees and rpm.
 
-If Earth rotation or Sun position is unavailable, you may explicitly enable an approximate environment model. It uses a fixed spin rate and Sun direction; this is not an absolute pass prediction.
+For dashboard runs, call `environment("2026-12-25T02:00:00Z")` from `basilisk_mcp.dash` in the script to state the UTC date of simulation time 0. Earth rotation (GMST) and an analytic Sun position are then computed from it and labeled **Computed**; values recorded in a Vizard file take precedence. Precession, nutation and UT1−UTC are neglected.
+
+If Earth rotation or Sun position is unavailable and no date is stated, you may explicitly enable an approximate environment model. It uses a fixed spin rate and Sun direction; this is not an absolute pass prediction.
 
 ## AI-assisted analysis
 

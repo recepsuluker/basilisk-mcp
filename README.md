@@ -38,16 +38,16 @@ plot, Vizard open on your screen, and, if you ask, the exact Python script it ra
 | | Chat with Claude | Dashboard |
 |---|---|---|
 | **You do** | describe the problem in plain language | edit a script, press **Run** |
-| **You get** | a validated scenario, results, plots, the exact script | console, figures, live plots, timeline, tunable parameters |
+| **You get** | a validated scenario, results, plots, the exact script | console, figures, live plots, tunable parameters, delta-v budgets, a 3-D Earth view |
 | **Runs** | catalogued Basilisk modules assembled by Claude | any Basilisk Python script, including the 100+ official examples |
 | **Needs** | the Claude desktop app | only a browser |
 | **Start** | `basilisk-mcp install-claude` | `basilisk-mcp dashboard` |
 
 <p align="center">
-  <img src="docs/images/dashboard.png" width="100%" alt="The dashboard after running an orbit script: code editor, console, timeline, live position and velocity plots and the parameter panel">
+  <img src="docs/images/dashboard.png" width="100%" alt="The dashboard after a Hohmann transfer: code editor, console, timeline with two burns, live plots, parameters and the executed delta-v">
 </p>
 <p align="center"><sub>The dashboard after a run: your script on the left, live plots of the recorded messages, a timeline
-with the events the script marks, and the parameters it declares.</sub></p>
+with the two burns, the parameters it declares, and the delta-v it used.</sub></p>
 
 ## What you can ask
 
@@ -172,29 +172,50 @@ plain `python`. If Basilisk lives in another Python environment, point the dashb
 `basilisk-mcp --python path/to/python dashboard`. Full guide:
 [docs/dashboard.md](docs/dashboard.md).
 
-## Orbit Review — optional mission viewer
+## Delta-V budgets
 
-Orbit Review Fleet is an independent English-language browser viewer for completed
-Basilisk simulations and satellite constellation analysis. It complements Vizard
-without changing the existing dashboard or simulation tools.
+Ask Claude (*"Budget a transfer from a 300 km, 28.5° orbit to GEO with 5 % margin, 2000 kg, Isp 320 s"*) or use the
+**Delta-V** panel of the dashboard. Both use the same calculation: Hohmann, bi-elliptic, plane change, combined
+altitude and plane change with the optimal split, phasing, deorbit and custom burns, then margin, propellant from the
+rocket equation, and whether the propellant on board is enough.
 
-From a clone, install with `pip install -e .`, then run:
+<p align="center">
+  <img src="docs/images/delta-v.png" width="100%" alt="The Delta-V panel: a combined transfer to geostationary orbit with margin, propellant per burn and a feasibility verdict">
+</p>
+
+In a script, `apply_burn(sc, "Burn 1", t, [prograde, radial, normal])` performs a burn on the simulated spacecraft and
+lists it in the panel. `starter_hohmann.py`, which is in every new workspace, shows this for a 400 to 800 km transfer.
+Budgets assume impulsive burns and two-body motion; finite-burn, gravity and drag losses are not included.
+
+## Orbit Review
+
+Press **Open in Orbit Review** after a dashboard run to see it on a 3-D Earth with ground track, station passes,
+eclipses and coverage. Orbit Review is a local browser viewer that complements Vizard.
+
+<p align="center">
+  <img src="docs/images/orbit-review.png" width="49%" alt="Orbit Review: the orbit of a dashboard run around a 3-D Earth with timeline and ground track">
+  <img src="docs/images/orbit-review-ground.png" width="49%" alt="Orbit Review: ground track, coverage map and passes over a ground station">
+</p>
+
+The ground track and eclipses need the date of the simulation. State it once in the script:
+
+```python
+from basilisk_mcp.dash import environment
+environment("2026-12-25T02:00:00Z")    # UTC at simulation time 0
+```
+
+It also opens runs made through Claude, and works on its own:
 
 ```bash
-basilisk-mcp orbit-review             # interactive fleet and local run history
+basilisk-mcp orbit-review             # constellations and local run history
 basilisk-mcp orbit-review --latest    # newest completed recording
 basilisk-mcp orbit-review --export-html OrbitReview-Fleet.html
 ```
 
-Explore 3D orbits, Walker Delta constellations (up to 1,584 shell satellites),
-SGP4 catalogs, ground tracks, attitude, A/B comparisons, Monte Carlo, simulated
-uplink/downlink and telemetry. The optional Assistant supports local numerical
-answers, copy-to-chat, a separate read-only MCP server and explicitly approved
-OpenAI/Anthropic API requests. No model account is needed for offline analysis.
-
-See the [Orbit Review guide](docs/orbit-review.md) for installation, supported
-records, AI setup, validation and limitations. Communications are simulations,
-not live satellite operations. Live model access still requires user-side testing.
+On its own it shows Walker Delta constellations (up to 1,584 satellites) and SGP4 catalogs, compares two runs, and
+simulates uplink, downlink and telemetry. These communications are simulations, not live satellite operations. The
+optional Assistant can send a numerical summary to OpenAI or Anthropic with your own API key, only after you approve it;
+this has not yet been verified with a live model request. See the [Orbit Review guide](docs/orbit-review.md).
 
 ## One-click scenarios
 
@@ -239,7 +260,7 @@ Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules
   `scenarioAttitudeFeedbackRW.py` (attitude error, wheel speeds, motor torques) and
   `scenarioBasicOrbit.py` (position and velocity) from the unmodified Basilisk
   examples, check J2 drift against analytic theory, and verify integrator accuracy.
-  More than 150 tests run on Windows, macOS and Linux.
+  More than 220 tests run on Windows, macOS and Linux.
 * **Safe by design.** Claude can only assemble catalogued Basilisk modules with
   validated, unit-explicit parameters. No tool runs arbitrary code or touches files
   outside the server's data folder, and every run is an isolated, time- and
@@ -275,10 +296,10 @@ pip install -e ".[dev]" && pytest
 ## Roadmap
 
 **Done:** atmospheric drag and orbit decay · impulsive maneuvers and Hohmann planning ·
-the dashboard.
+the dashboard · delta-v budgets · 3-D Earth view, ground track, station passes and eclipses
+in Orbit Review.
 
-**Next:** a 3-D view and ground track in the dashboard · ground-station access and eclipse
-reports · mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
+**Next:** mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
 building C/C++ modules from the dashboard · a standalone launcher for Windows, macOS and
 Linux · sensor noise models · Monte Carlo studies. Ideas and pull requests are welcome.
 
