@@ -28,3 +28,10 @@ def test_viewer_is_local_and_provider_configuration_is_opt_in(tmp_path, monkeypa
         assert server.data.listing() == []
         assert server.token not in server.page.decode("utf-8")
         assert server.snapshot is None
+
+
+def test_unknown_run_is_an_error_message(tmp_path, capsys):
+    args = build_parser().parse_args(["--data-dir", str(tmp_path), "orbit-review", "--run", "dashboard/9999",
+                                      "--no-browser"])
+    assert args.func(args) == 2
+    assert "dashboard/9999" in capsys.readouterr().err

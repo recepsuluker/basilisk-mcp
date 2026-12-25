@@ -180,7 +180,14 @@ class Run:
         target = self.folder / "control.json"
         temp = self.folder / "control.json.tmp"
         temp.write_text(json.dumps(payload), encoding="utf-8")
-        os.replace(temp, target)
+        for attempt in range(20):
+            try:
+                os.replace(temp, target)
+                return
+            except PermissionError:  # Windows: the script is reading the file right now
+                if attempt == 19:
+                    raise
+                time.sleep(0.02)
 
 
 class RunManager:
@@ -356,13 +363,16 @@ class RunManager:
                 (process.kill if kill else process.terminate)()
 
     def vizard_file(self, run: Run) -> Path | None:
+        """The newest Vizard recording of a run. ``saveFile`` is often the script itself (``saveFile=__file__``),
+        for which Basilisk writes ``_VizFiles/<script>_UnityViz.bin``: only ``.bin`` files count."""
         for event in reversed(self._events_of(run)):
             if event.get("t") == "vizard":
                 base = Path(str(event.get("file", "")))
-                for candidate in (base, base.with_suffix(".bin"), Path(str(base) + ".bin"),
-                                  base.parent / "_VizFiles" / (base.stem + "_UnityViz.bin")):
-                    if candidate.is_file():
-                        return candidate
+                candidates = [p for p in (base, base.with_suffix(".bin"), Path(str(base) + ".bin"),
+                                          base.parent / "_VizFiles" / (base.stem + "_UnityViz.bin"))
+                              if p.suffix.lower() == ".bin" and p.is_file()]
+                if candidates:
+                    return max(candidates, key=lambda p: p.stat().st_mtime)
         candidates = [*run.folder.glob("*.bin"), *(run.script.parent / "_VizFiles").glob("*.bin")]
         fresh = [p for p in candidates if p.stat().st_mtime >= run.started - 1]
         return max(fresh, key=lambda p: p.stat().st_mtime) if fresh else None

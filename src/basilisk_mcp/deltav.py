@@ -292,8 +292,13 @@ def budget(central_body: str, maneuvers: list[dict[str, Any]], margin_percent: f
         warnings.append("Give initial_mass_kg or dry_mass_kg to get propellant masses.")
         return out
     if initial_mass_kg is None:
-        initial_mass_kg = (dry_mass_kg * math.exp(total / exhaust) if available_propellant_kg is None
-                           else dry_mass_kg + available_propellant_kg)
+        # With too little propellant on board, the masses are those of the load the budget needs.
+        required = dry_mass_kg * math.expm1(total / exhaust)
+        short = available_propellant_kg is not None and required > available_propellant_kg * (1.0 + 1e-9)
+        initial_mass_kg = dry_mass_kg + (required if available_propellant_kg is None or short
+                                         else available_propellant_kg)
+        if short:
+            warnings.append("Not enough propellant: the masses shown are for the load this budget needs.")
 
     mass = initial_mass_kg
     for burn in burns:
@@ -308,8 +313,9 @@ def budget(central_body: str, maneuvers: list[dict[str, Any]], margin_percent: f
     out.update(initial_mass_kg=initial_mass_kg, propellant_kg=needed, final_mass_kg=initial_mass_kg - needed,
                margin_propellant_kg=-mass * math.expm1(-margin / exhaust))
     if available_propellant_kg is not None:
-        # log1p form: capacity = exhaust * ln(m0 / (m0 - available))
-        capacity = -exhaust * math.log1p(-available_propellant_kg / initial_mass_kg)
+        # capacity = exhaust * ln(mass with the propellant on board / mass without it)
+        capacity = (exhaust * math.log1p(available_propellant_kg / dry_mass_kg) if dry_mass_kg is not None
+                    else -exhaust * math.log1p(-available_propellant_kg / initial_mass_kg))
         out.update(available_propellant_kg=available_propellant_kg,
                    remaining_propellant_kg=available_propellant_kg - needed, available_dv_mps=capacity,
                    remaining_dv_mps=capacity - total,

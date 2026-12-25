@@ -204,7 +204,7 @@ from basilisk_mcp.dash import environment
 environment("2026-12-25T02:00:00Z")    # UTC at simulation time 0
 ```
 
-It also opens runs made through Claude, and works on its own:
+It also opens runs made through Claude, without a date and so without a ground track, and works on its own:
 
 ```bash
 basilisk-mcp orbit-review             # constellations and local run history
@@ -241,7 +241,7 @@ Put these behind desktop shortcuts and each scenario is a double-click:
 
 | | |
 |---|---|
-| **28 MCP tools** | create and edit scenarios, run, analyze (orbit, attitude, actuators, drag, maneuvers), plan a Hohmann transfer, query, plot, compare, export CSV, export script, open in Vizard |
+| **29 MCP tools** | create and edit scenarios, run, analyze (orbit, attitude, actuators, drag, maneuvers), plan a Hohmann transfer, budget delta-v, query, plot, compare, export CSV, export script, open in Vizard |
 | **Basilisk modules** | spacecraft hub · gravity (Earth, Moon, Mars, Sun, Venus, Jupiter; J2 for Earth and Mars) · reaction wheels (Honeywell HR12/14/16) · atmospheric drag (exponential Earth atmosphere) · impulsive maneuvers (Δv burns) · external torque · navigation · inertial and nadir pointing · tracking error · MRP feedback control · wheel torque mapping |
 | **Templates** | `basic_orbit`, `attitude_feedback_torque`, `attitude_feedback_rw` (mirroring the official Basilisk examples), `nadir_pointing_rw`, `hohmann_transfer` and `drag_decay` |
 | **Results** | settling time, final error, wheel speed vs. limit, orbit elements, J2 secular rates, energy drift, drag decay rate vs. theory, total Δv and propellant estimate, plots, CSV |

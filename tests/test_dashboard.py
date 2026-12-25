@@ -255,3 +255,39 @@ def test_orbit_review_copies_a_vizard_file_saved_elsewhere(local_client, tmp_pat
     os.utime(saved, (time.time() + 60, time.time() + 60))
     stale = local_client.post(f"/api/runs/{first}/orbit-review")
     assert stale.status_code == 409 and "mine.bin" in stale.json()["error"]
+
+
+def test_orbit_review_finds_positions_after_a_long_log(local_client):
+    script = "for _ in range(30000): print('x' * 60)\n" + POSITION
+    run_id = finished_run(local_client, script)
+    assert local_client.post(f"/api/runs/{run_id}/orbit-review").status_code == 200
+
+
+VIZARD_ONLY = '''
+from Basilisk.simulation import spacecraft
+from Basilisk.utilities import SimulationBaseClass, macros, simIncludeGravBody, vizSupport
+sim = SimulationBaseClass.SimBaseClass()
+sim.CreateNewProcess("p").addTask(sim.CreateNewTask("t", macros.sec2nano(10.0)))
+sc = spacecraft.Spacecraft()
+sc.ModelTag = "sat"
+sim.AddModelToTask("t", sc)
+gravity = simIncludeGravBody.gravBodyFactory()
+gravity.createEarth().isCentralBody = True
+gravity.addBodiesTo(sc)
+sc.hub.r_CN_NInit = [[7.0e6], [0.0], [0.0]]
+sc.hub.v_CN_NInit = [[0.0], [7.5e3], [0.0]]
+vizSupport.enableUnityVisualization(sim, "t", sc, saveFile=__file__)
+sim.InitializeSimulation()
+sim.ConfigureStopTime(macros.sec2nano(600.0))
+sim.ExecuteSimulation()
+'''
+
+
+@pytest.mark.basilisk
+def test_vizard_file_named_after_the_script_is_not_the_script(local_client):
+    run_id = finished_run(local_client, VIZARD_ONLY)
+    manager = local_client.app.state.manager
+    recording = manager.vizard_file(manager.get(run_id))
+    assert recording.name.endswith("_UnityViz.bin") and recording.parent.name == "_VizFiles"
+    assert local_client.post(f"/api/runs/{run_id}/orbit-review").status_code == 200
+    assert (manager.get(run_id).folder / "vizard.bin").read_bytes() == recording.read_bytes()

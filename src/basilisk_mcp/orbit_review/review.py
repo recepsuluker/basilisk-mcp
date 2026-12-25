@@ -10,12 +10,15 @@ import math
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 import urllib.request
 import webbrowser
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from urllib.parse import urlencode
 from zipfile import ZipFile
 
@@ -176,6 +179,13 @@ def fetch_catalog(group):
         return data
 
 
+@lru_cache(maxsize=1024)
+def has_positions(path, _size, _mtime):
+    """True if a dashboard log holds position samples; they can follow any amount of console output."""
+    with path.open("rb") as f:
+        return any(b'"r_BN_N"' in line and re.search(rb'"t"\s*:\s*"data"', line) for line in f)
+
+
 class History:
     def __init__(self, path):
         self.path = Path(path).expanduser().resolve()
@@ -195,9 +205,9 @@ class History:
         if run.startswith("dashboard/"):
             if "vizard.bin" not in files:
                 require("events.jsonl" in files)
-                with files["events.jsonl"].open("rb") as f:
-                    chunk = f.read(1024 * 1024)
-                require(b'"r_BN_N"' in chunk and re.search(rb'"t"\s*:\s*"data"', chunk))
+                stat = files["events.jsonl"].stat()
+                require(stat.st_size <= LIMIT, "Unsupported run size.")
+                require(has_positions(files["events.jsonl"], stat.st_size, stat.st_mtime_ns), "No position data.")
         else:
             require("summary.json" in files and ("results.npz" in files or "vizard.bin" in files))
         require(0 < sum(x.stat().st_size for x in files.values()) <= LIMIT, "Unsupported run size.")
@@ -365,6 +375,11 @@ class Local(ThreadingHTTPServer):
         self.mcp_active = False
         self.page = render_page().encode("utf8")
 
+    def server_bind(self):
+        """Bind without HTTPServer's reverse DNS lookup, which can take seconds on Windows."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def url(self, run="", t=None):
         params = {"access": self.token}
         if run:
@@ -445,7 +460,12 @@ def launch(args):
             runs = local.data.listing()
             if runs:
                 args.run = runs[0]["id"]
-        url = local.url(args.run, args.time)
+        try:
+            url = local.url(args.run, args.time)
+        except ValueError as err:
+            print(f"error: {args.run}: {err} Runs that can be opened are listed by `basilisk-mcp orbit-review`.",
+                  file=sys.stderr)
+            return 2
         print("Orbit Review Studio | Ctrl+C to stop | Keep this local address private.\n" + url, flush=True)
         if not args.no_browser:
             webbrowser.open(url)

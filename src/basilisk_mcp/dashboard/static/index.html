@@ -82,7 +82,7 @@ main{flex:1;min-height:0;display:flex}
 #track{position:relative;height:14px;background:#111a26;border-radius:4px;margin-top:22px}
 #fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--amber);border-radius:4px;opacity:.85}
 #marks span{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--blue)}
-#marks b{position:absolute;top:-20px;font:11px var(--sans);font-weight:400;color:var(--soft);white-space:nowrap;transform:translateX(-50%)}
+#marks b{position:absolute;top:-20px;font:11px var(--sans);font-weight:400;color:var(--soft);white-space:nowrap;transform:translateX(-50%);max-width:180px;overflow:hidden;text-overflow:ellipsis}
 #tl-text{font:12px var(--mono);color:var(--soft)}
 #plots{padding:4px 12px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-content:start}
 #vizFigures{padding:4px 12px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-content:start}
@@ -517,10 +517,13 @@ function dvTable(heads, rows) {
 $("dvCalc").onclick = guard(async () => {
   const out = $("dvResult"); out.classList.remove("stale"); out.textContent = "";
   const num = (v) => v === "" || v === null || v === undefined ? undefined : Number(v);
+  const fail = (text) => { out.append(el("div", { className: "dvFeas no", textContent: text })); out.scrollIntoView({ block: "nearest" }); };
+  if (!DV.rows.length) return fail("Add at least one maneuver.");
+  for (const [i, row] of DV.rows.entries()) for (const [k, v] of Object.entries(row.values)) if (num(v) === undefined) return fail(`Maneuver ${i + 1} (${DV_TYPES[row.type][0]}): enter "${DV_LABELS[k]}".`);
   const body = { central_body: DV.body, isp_s: num(DV.isp), [DV.massKind]: num(DV.mass), available_propellant_kg: num(DV.available), margin_percent: num(DV.margin),
     maneuvers: DV.rows.map((row) => ({ type: row.type, name: DV_TYPES[row.type][0], ...Object.fromEntries(Object.entries(row.values).map(([k, v]) => [k, num(v)])) })) };
   let r;
-  try { r = await api("/api/deltav", { method: "POST", body }); } catch (e) { out.append(el("div", { className: "dvFeas no", textContent: e.message.replace(/^INVALID_ARGUMENT: /, "") })); return; }
+  try { r = await api("/api/deltav", { method: "POST", body }); } catch (e) { return fail(e.message.replace(/^INVALID_ARGUMENT: /, "").replace(/maneuvers\[(\d+)\](\.?)/g, (_, n, dot) => `Maneuver ${+n + 1}${dot ? ": " : ""}`).replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (k) => DV_LABELS[k] ? `"${DV_LABELS[k]}"` : k)); }
   if (r.feasible !== null) out.append(el("div", { className: "dvFeas " + (r.feasible ? "yes" : "no"), textContent: r.feasible ? `Feasible: ${fmtN(r.remaining_propellant_kg)} kg and ${fmtN(r.remaining_dv_mps)} m/s left` : `Not feasible: ${fmtN(-r.remaining_propellant_kg)} kg or ${fmtN(-r.remaining_dv_mps)} m/s short` }));
   const count = {}; for (const b of r.burns) count[b.maneuver] = b.burn;
   const rows = r.burns.map((b) => ["", `${b.maneuver}. ${b.name}` + (count[b.maneuver] > 1 ? ` · burn ${b.burn}` : ""), b.dv_prn_mps ? b.dv_prn_mps.map((x) => fmtN(x)).join(" / ") : "–", fmtN(b.dv_mps), fmtN(b.propellant_kg), fmtN(b.mass_after_kg)]);
@@ -532,7 +535,7 @@ $("dvCalc").onclick = guard(async () => {
   for (const m of r.maneuvers) if (m.details.plane_change_split_deg) out.append(el("div", { className: "dvNote", textContent: `${m.maneuver}. Optimal plane change split: ${m.details.plane_change_split_deg.map((x) => fmtN(x, 2) + "°").join(" + ")}` }));
   for (const w of r.warnings) out.append(el("div", { className: "dvNote warn", textContent: w }));
   out.append(el("div", { className: "dvNote", textContent: r.assumptions.join(" ") }));
-  out.scrollIntoView({ block: "nearest" });
+  out.scrollIntoView({ block: out.closest(".panel").classList.contains("max") ? "start" : "nearest" });
 });
 function renderBurns() {
   const box = $("dvRun"); box.textContent = ""; const tab = $("dvTabs").children[1];

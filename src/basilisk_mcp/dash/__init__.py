@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -275,7 +276,8 @@ def environment(epoch_utc: str | datetime) -> None:
     It does not change the simulation. Raises TypeError or ValueError for an invalid epoch.
     """
     if isinstance(epoch_utc, str):
-        text = epoch_utc.strip()
+        # Python < 3.11 only reads fractions of 3 or 6 digits.
+        text = re.sub(r"\.(\d+)", lambda m: "." + (m.group(1) + "000000")[:6], epoch_utc.strip())
         try:
             epoch = datetime.fromisoformat(text[:-1] + "+00:00" if text[-1:] in ("Z", "z") else text)
         except ValueError:

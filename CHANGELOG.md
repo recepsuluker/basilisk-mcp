@@ -13,6 +13,8 @@
   for its ground track, station passes and eclipses.
 - Links from the README on PyPI to files in the repository are rewritten to GitHub.
 - CI runs the Orbit Review numerical, server and browser tests.
+- Fix: *Open in Vizard* could pick the script instead of the recording when a script uses `saveFile=__file__`.
+- Fix: Pause and Stop retry on Windows when the script is reading the control file.
 
 ## 0.6.0 — 2026-12-13
 

@@ -70,17 +70,23 @@ function selectVehicle(n,t){
  vi=n;veh=mission.vehicles[n];idx=nearest(veh.rows,t);metric=veh.hasPos?'h':veh.hasTrack?'err':'rpm';
  $('scrub').min=veh.start;$('scrub').max=veh.end;home3();homeG();recalculate()
 }
+// A window cut by the recording has no entry or exit there.
+function edges(list,on,off,inside){
+ return list.flatMap(q=>[{t:q.from,label:q.from<=veh.start?inside+' at start of recording':on},{t:q.to,label:q.to>=veh.end?inside+' at end of recording':off}])
+}
 function recalculate(){
  environment(veh,R,station,mask,assume,angle);
  passes=veh.geo?intervals(veh.rows,'el',mask):[];
  shadows=veh.sun?intervals(veh.rows,'shade',1):[];umbra=veh.sun?intervals(veh.rows,'shade',2):[];
  alarms=intervals(veh.tracking||veh.rows,'err',threshold);
  covCache=veh.geo?coverage(veh,R,mask):null;
- events=[...mission.marks,...pins,...alarms.map((q,i)=>({t:q.time,label:'Deviation '+(i+1)+' · '+fmt(q.val,1)+'°'})),
- ...passes.map(q=>({t:q.from,label:station.name+' · AOS'})),...passes.map(q=>({t:q.to,label:station.name+' · LOS'})),
- ...umbra.map(q=>({t:q.from,label:'Umbra entry'})),...umbra.map(q=>({t:q.to,label:'Umbra exit'}))];
+ events=[...mission.marks,...pins,...alarms.map((q,i)=>({t:q.time,label:(veh.hasTrack?'Deviation ':'Off nadir ')+(i+1)+' · '+fmt(q.val,1)+'°'})),
+ ...edges(passes,station.name+' · AOS',station.name+' · LOS',station.name+' · in view'),
+ ...edges(umbra,'Umbra entry','Umbra exit','In umbra')];
  if(!events.length)events=[{t:veh.start,label:'Start'},{t:veh.end,label:'End of recording'}];
- events=events.filter(a=>a.t>=veh.start&&a.t<=veh.end).sort((a,b)=>a.t-b.t);
+ // A mark up to one sample after the last record still belongs to the run.
+ const late=veh.rows.length>1?veh.end-veh.rows.at(-2).t:0;
+ events=events.filter(a=>a.t>=veh.start&&a.t<=veh.end+late).sort((a,b)=>a.t-b.t);
  mc=null;comparison=null;
 }
 function tree(){
@@ -133,7 +139,7 @@ function metrics(){
  if(mode===0){
    $('metrics').innerHTML=(has?block('Orbital state',boxes([['Altitude',fmt(s.h,1),'km'],['Speed',fmt(s.speed,3),'km/s'],['Inclination',fmt(s.inc,2),'°'],['Eccentricity',fmt(s.e,5),'']]),'№ '+s.id):block('Telemetry','<p class="note">Orbital data missing.</p>'))+
    profile+(veh.geo?block('Ground track','<canvas id="tinyMap" aria-label="Ground track preview"></canvas><div class="lineinfo"><span>'+esc(station.name)+'</span><b>'+fmt(s.el,1)+'° · '+(s.el>=mask?'In view':'Below elevation mask')+'</b></div>',btn('tab:2',icon('map'),'square','aria-label="Open ground network"')):
-   block('Ground model','<p class="note">'+(has?'No rotation matrix for ground track. Enable the approximate model if needed.':'Position records required for ground track.')+'</p>'))+
+   block('Ground model','<p class="note">'+(has?'No rotation matrix for ground track. For dashboard runs, call environment(epoch_utc) in the script and run again, or enable the approximate model.':'Position records required for ground track.')+'</p>'))+
    block('Environment',pair('Illumination',lightName(s))+envButton(),assume?'Approximate':'')
  }else if(mode===1){
    const wheels=s.wheels?.map((n,i)=>{let max=veh.limits?.[i];return pair('RW '+(i+1),fmt(n,0)+' rpm'+(ok(s.torque?.[i])?' · '+fmt(s.torque[i],3)+' Nm':''))+(max>0?'<div class="meter"><i style="width:'+Math.min(100,Math.abs(n)*100/max)+'%;background:'+(Math.abs(n)>=max?amber:ac)+'"></i></div>':'')}).join('');
@@ -144,7 +150,7 @@ function metrics(){
    (s.rate?pair('Angular rate',fmt(len(s.rate),4)+' °/s'):'')+(s.rateErr?pair('Rate error',fmt(len(s.rateErr),4)+' °/s'):'')+
    btn('shape',icon('cube')+(customShape?'Change model':'Load OBJ model'),'full'))+
    block('Reaction wheels',wheels||'<p class="note">No reaction-wheel data in this record.</p>',s.wheels?.length||'')+
-   block('Threshold events',eventButtons(alarms,'Deviation')+'<div style="height:6px"></div>'+envButton(),alarms.length)
+   block('Threshold events',eventButtons(alarms,veh.hasTrack?'Deviation':'Off nadir')+'<div style="height:6px"></div>'+envButton(),alarms.length)
  }else if(mode===2){
    const stPick='<label class="field">Ground station<select id="stPick">'+opts(stations.map((a,i)=>[i,a.name]),stations.indexOf(station))+'</select></label>';
    $('metrics').innerHTML=block('Ground network',stPick+'<div class="spacer"></div>'+envButton())+
@@ -154,7 +160,7 @@ function metrics(){
    pair('Longest internal gap',covCache.maxGap?fmt(covCache.maxGap/60,1)+' min':'—')+
    pair('Slant range',fmt(s.range,1)+' km')+
    '<p class="note">3° cells · '+mask+'° mask. Select a map cell.</p>'):
-   block('Data requirements','<p>'+(has?'Earth rotation is not recorded. Set the initial angle in the environment model.':'Position records required for ground track.')+'</p>'))
+   block('Data requirements','<p>'+(has?'Earth rotation is not recorded. For dashboard runs, call environment(epoch_utc) in the script and run again, or set the initial angle in the environment model.':'Position records required for ground track.')+'</p>'))
  }else{labSide();return}
  if($('profile')){
    let k=$('profile').dataset.field,selected=k==='err'&&veh.tracking?veh.tracking:veh.rows;

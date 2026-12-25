@@ -168,6 +168,13 @@ async function action(str){
  case 'histA':case 'histB':await loadLocal(v,a==='histB');break;
  }
 }
+// The page starts on the demo fleet: never leave that on screen in place of a requested run.
+function loadFailed(run,why){
+ const box=document.createElement('div');box.id='loadError';box.setAttribute('role','alert');
+ box.innerHTML='<h1>This run could not be opened</h1><p><b>'+esc(run)+'</b><br>'+esc(why)+'</p><p class="note">Orbit Review reads complete recordings of Earth-orbiting spacecraft.</p>'+btn('import','Open another recording','primary')+btn('demoAnyway','Show the demo fleet');
+ document.body.append(box);
+ box.onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(a){box.remove();if(a==='demoAnyway')e.stopPropagation()}}
+}
 function safe(fn){return async e=>{try{await fn(e)}catch(err){console.warn(err);notify(err.message)}}}
 async function start(){
  document.querySelectorAll('[data-ico]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.ico)));
@@ -222,7 +229,11 @@ async function start(){
  if(location.hostname==='127.0.0.1'&&hash.has('access')){
    bridge=hash.get('access');await refreshHistory();
    const run=hash.get('run');
-   if(run){const i=localRuns.findIndex(x=>x.id===run);ensure(i>=0,'No supported data for this run.');await loadLocal(i);if(hash.has('time'))seekTime(+hash.get('time'))}
+   if(run){
+     try{const i=localRuns.findIndex(x=>x.id===run);ensure(i>=0,'No supported data for this run.');await loadLocal(i)}
+     catch(e){loadFailed(run,e.message);return}
+     if(hash.has('time'))seekTime(+hash.get('time'))
+   }
    else if(localRuns.length)chooseRun()
  }
 }

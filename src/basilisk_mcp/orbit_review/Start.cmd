@@ -13,6 +13,6 @@ py.exe -3 -B -X utf8 review.py %*
 if errorlevel 1 goto failed
 exit /b
 :failed
-echo Python 3.10+ required for local history. You can also open OrbitReview-Fleet.html directly.
+echo Orbit Review needs Python 3.11 or newer. See README.md.
 pause
 exit /b 1

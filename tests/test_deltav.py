@@ -337,3 +337,19 @@ def test_apply_burn_uses_prograde_radial_normal():
     dash.apply_burn(sc, "y", 0.0, [0.0, 2.0, 0.0])
     velocity = np.array(sc.dynManager.getStateObject(sc.hub.nameOfHubVelocity).getState()).flatten()
     assert velocity == pytest.approx([2.0, 7503.0, 4.0])
+
+
+def test_dry_mass_shortfall_closes_the_budget():
+    """Adding the reported shortfall to the propellant on board makes the budget exactly feasible."""
+    items = [{"type": "combined", "from_altitude_km": 300, "to_altitude_km": 35786, "plane_change_deg": 28.5}]
+    case = {"margin_percent": 5, "isp_s": 320, "dry_mass_kg": 500}
+    out = budget("earth", items, available_propellant_kg=500, **case)
+    assert out["feasible"] is False
+    assert out["final_mass_kg"] == pytest.approx(500)
+    exhaust = 9.80665 * 320
+    need = 500 * (math.exp(out["total_dv_mps"] / exhaust) - 1)
+    assert -out["remaining_propellant_kg"] == pytest.approx(need - 500)
+    assert -out["remaining_dv_mps"] == pytest.approx(out["total_dv_mps"] - exhaust * math.log(2))
+    closed = budget("earth", items, available_propellant_kg=500 - out["remaining_propellant_kg"], **case)
+    assert closed["feasible"] is True
+    assert closed["remaining_propellant_kg"] == pytest.approx(0, abs=1e-6)
