@@ -15,6 +15,23 @@ ruff check src tests tools examples
 
 Tests that need Basilisk are skipped automatically when `bsk` is not installed.
 
+### Orbit Review tests
+
+`pytest` only smoke-tests Orbit Review. Its own tests also need Node.js 22+ and Playwright with Chromium;
+CI runs the same commands:
+
+```bash
+pip install playwright && python -m playwright install chromium
+cd src/basilisk_mcp/orbit_review
+python -B build.py    # writes OrbitReview-Fleet.html, used by acceptance.py
+node tests/records.cjs examples/sample
+python -B tests/bridge.py
+python -B tests/acceptance.py
+```
+
+Rerun `build.py` after changing anything in `src/`. To use an installed browser instead of Playwright's
+Chromium, set `ORBIT_TEST_BROWSER` to its executable, e.g. `ORBIT_TEST_BROWSER=/usr/bin/google-chrome`.
+
 ## Adding a module type
 
 1. Add a `ModuleType` to `src/basilisk_mcp/registry.py`: unit-explicit parameter names, bounds, ports

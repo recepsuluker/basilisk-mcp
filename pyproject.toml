@@ -55,7 +55,7 @@ pattern = '(src=")(docs/images/)'
 replacement = '\1https://raw.githubusercontent.com/recepsuluker/basilisk-mcp/main/\2'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '\]\(((?:docs|examples)/[^)]*|SECURITY\.md|CONTRIBUTING\.md|LICENSE)\)'
+pattern = '\]\(((?:docs|examples|src)/[^)]*|SECURITY\.md|CONTRIBUTING\.md|PLAN\.md|LICENSE)\)'
 replacement = '](https://github.com/recepsuluker/basilisk-mcp/blob/main/\1)'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
@@ -63,10 +63,16 @@ pattern = 'href="LICENSE"'
 replacement = 'href="https://github.com/recepsuluker/basilisk-mcp/blob/main/LICENSE"'
 
 [tool.hatch.build.targets.sdist]
-exclude = ["docs/images", "tools/visuals", ".github", "PLAN.md"]
+exclude = ["docs/images", "tools/visuals", ".github", "PLAN.md", "OrbitReview-Fleet.html"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/basilisk_mcp"]
+# Development files of Orbit Review: its tests and the page written by build.py.
+exclude = [
+  "src/basilisk_mcp/orbit_review/tests",
+  "src/basilisk_mcp/orbit_review/.gitignore",
+  "OrbitReview-Fleet.html",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
