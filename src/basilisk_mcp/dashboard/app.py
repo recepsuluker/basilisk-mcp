@@ -8,6 +8,7 @@ the random token that is part of the URL printed at start-up.
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import os
 import re
@@ -27,7 +28,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
-from .. import __version__, vizard
+from .. import __version__, deltav, vizard
 from .. import dash as dash_module
 from ..config import Settings
 from ..errors import BskMcpError
@@ -585,6 +586,14 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
                                 "there at its 127.0.0.1 address and press the button again.")
         return JSONResponse({"url": await run_in_threadpool(review.open, run)})
 
+    async def delta_v(request: Request) -> Response:
+        data = await body(request)
+        allowed = inspect.signature(deltav.budget).parameters
+        unknown = sorted(set(data) - set(allowed))
+        if unknown:
+            raise ApiError(400, f"Unknown field(s): {', '.join(unknown)}. Allowed: {', '.join(allowed)}.")
+        return JSONResponse(deltav.budget(**{"central_body": "earth", "maneuvers": [], **data}))
+
     async def examples_status(request: Request) -> Response:
         return JSONResponse(fetcher.status())
 
@@ -605,6 +614,7 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
         Route("/api/runs/{run_id}/data.csv", api(run_csv)),
         Route("/api/runs/{run_id}/vizard", api(open_vizard), methods=["POST"]),
         Route("/api/runs/{run_id}/orbit-review", api(open_orbit_review), methods=["POST"]),
+        Route("/api/deltav", api(delta_v), methods=["POST"]),
         Route("/api/examples", api(examples_status), methods=["GET"]),
         Route("/api/examples", api(examples_install), methods=["POST"]),
     ]
@@ -676,3 +686,4 @@ def ensure_starter(workspace_dir: Path) -> None:
     workspace_dir.mkdir(parents=True, exist_ok=True)
     if not any(workspace_dir.glob("*.py")):
         (workspace_dir / "starter_orbit.py").write_text(STARTER, encoding="utf-8", newline="\n")
+        shutil.copyfile(Path(__file__).parent / "starter_hohmann.py", workspace_dir / "starter_hohmann.py")

@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 
 from . import __version__
+from . import deltav as D
 from . import maneuvers as M
 from . import results as R
 from . import spec as S
@@ -35,6 +36,7 @@ This server builds and runs Basilisk astrodynamics simulations (https://github.c
 Typical workflow:
 1. list_templates / list_module_types to see what exists. describe_module_type gives parameters, units and ports.
    plan_hohmann computes transfer burns for the 'impulsive_maneuvers' module.
+   delta_v_budget adds up several maneuvers with margin, propellant and feasibility.
 2. create_session (optionally from a template such as 'basic_orbit' or 'attitude_feedback_rw').
 3. Edit: add_module, set_params, connect '<module>.<output>' -> '<module>.<input>', add_recorder.
 4. validate_session, then run_simulation(duration_s).
@@ -142,6 +144,28 @@ def create_server(settings: Settings, manager: Manager | None = None) -> MCPServ
         'impulsive_maneuvers' module. Burn times are rounded to multiples of dt_s (your dynamics step).
         """
         return M.hohmann(central_body, from_altitude_km, to_altitude_km, start_time_s, dt_s)
+
+    @tool(READ_ONLY)
+    def delta_v_budget(central_body: str, maneuvers: list[dict[str, Any]], margin_percent: float = 0.0,
+                       isp_s: float | None = None, initial_mass_kg: float | None = None,
+                       dry_mass_kg: float | None = None,
+                       available_propellant_kg: float | None = None) -> dict[str, Any]:
+        """Delta-v and propellant budget for a sequence of impulsive maneuvers (pure calculation, runs nothing).
+
+        Each maneuver is {"type": ..., <all fields of that type>, "name": optional}:
+          hohmann       from_altitude_km, to_altitude_km
+          bielliptic    from_altitude_km, to_altitude_km, via_altitude_km (far apoapsis)
+          plane_change  altitude_km, plane_change_deg (circular orbit)
+          combined      from_altitude_km, to_altitude_km, plane_change_deg (split optimally over both burns)
+          phasing       altitude_km, phase_angle_deg (positive: target ahead), revolutions (of the phasing orbit)
+          deorbit       altitude_km, perigee_altitude_km
+          custom        dv_mps
+        Propellant needs isp_s and either initial_mass_kg (before burn 1) or dry_mass_kg. With
+        available_propellant_kg the result has feasible true/false and remaining_dv_mps (negative: shortage).
+        margin_percent is added to the delta-v subtotal. Burn vectors are [prograde, radial, normal].
+        """
+        return D.budget(central_body, maneuvers, margin_percent, isp_s, initial_mass_kg, dry_mass_kg,
+                        available_propellant_kg)
 
     @tool(READ_ONLY)
     def list_templates() -> list[dict[str, Any]]:
