@@ -17,10 +17,12 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
@@ -29,6 +31,7 @@ from .. import __version__, vizard
 from .. import dash as dash_module
 from ..config import Settings
 from ..errors import BskMcpError
+from ..orbit_review.review import LIMIT, History, Local
 from . import examples
 
 STATIC = Path(__file__).parent / "static"
@@ -364,6 +367,69 @@ class RunManager:
         return max(fresh, key=lambda p: p.stat().st_mtime) if fresh else None
 
 
+class OrbitReview:
+    """One Orbit Review server for all runs of this dashboard, started on first use."""
+
+    def __init__(self, manager: RunManager):
+        self.manager = manager
+        self.history = History(manager.settings.data_dir)
+        self.server: Local | None = None
+        self.lock = threading.Lock()
+
+    def open(self, run: Run) -> str:
+        if run.status in ("starting", "running", "paused"):
+            raise ApiError(409, "This run is still in progress. Open it in Orbit Review when it has finished.")
+        with self.lock:
+            self._check(run)
+            if self.server is None:
+                self.server = Local(self.history)
+                self.server.begin()
+            return self.server.url(f"dashboard/{run.id}")
+
+    def close(self) -> None:
+        with self.lock:
+            if self.server is not None:
+                self.server.shutdown()
+                self.server.server_close()
+                self.server = None
+
+    def _check(self, run: Run) -> None:
+        """Raise an ApiError unless Orbit Review can read the run folder."""
+        too_large = ApiError(413, f"This recording is over Orbit Review's limit of {LIMIT // 1024**2} MiB. Record "
+                                  "less (a larger sample_s in watch(...) or a shorter run) and run again.")
+        try:
+            self.history.folder(f"dashboard/{run.id}")
+        except ValueError as exc:
+            if "size" in str(exc):
+                raise too_large from exc
+            self._import_vizard(run, too_large)
+        log = run.folder / "events.jsonl"
+        if log.is_file() and log.stat().st_size:
+            with open(log, "rb") as handle:
+                handle.seek(-1, os.SEEK_END)
+                if handle.read(1) != b"\n":  # the viewer rejects a truncated last line
+                    raise ApiError(409, "The dashboard was closed while this run was being recorded, so its data "
+                                        "is incomplete. Run the script again to open it in Orbit Review.")
+
+    def _import_vizard(self, run: Run, too_large: ApiError) -> None:
+        """Copy a Vizard file that the script saved elsewhere: Orbit Review only reads the run folder."""
+        source = self.manager.vizard_file(run)
+        if source is None:
+            raise ApiError(404, "This run has no position data for Orbit Review. Record it with "
+                                'watch(sim, taskName, scObject.scStateOutMsg, ["r_BN_N", "v_BN_N"]) or save a Vizard '
+                                "file with vizard(sim, taskName, scObject), both from basilisk_mcp.dash, and run again.")
+        info = source.stat()
+        if run.ended is None or not run.started - 1 <= info.st_mtime <= run.ended + 1:
+            raise ApiError(409, f"The Vizard file {source} was not written by this run or has changed since. "
+                                "Run the script again to open it in Orbit Review.")
+        others = (run.folder / name for name in ("events.jsonl", "params.json"))
+        if info.st_size + sum(p.stat().st_size for p in others if p.is_file()) > LIMIT:
+            raise too_large
+        temp = run.folder / "vizard.bin.tmp"
+        shutil.copyfile(source, temp)
+        os.replace(temp, run.folder / "vizard.bin")
+
+
 # ---------------------------------------------------------------- web application
 
 
@@ -373,6 +439,14 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
     workspace = Workspace(workspace_dir)
     manager = RunManager(settings, workspace)
     fetcher = examples.ExampleFetcher(workspace.root / examples.FOLDER, settings.python)
+    review = OrbitReview(manager)
+
+    @asynccontextmanager
+    async def lifespan(_app: Starlette):
+        try:
+            yield
+        finally:
+            review.close()
 
     def guard(request: Request) -> None:
         host = (request.headers.get("host") or "").rsplit(":", 1)[0] if allowed_hosts else ""
@@ -504,6 +578,13 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
         root = manager.root if manager.root in target.resolve().parents else workspace.root
         return JSONResponse(vizard.launch(replace(settings, data_dir=root), target))
 
+    async def open_orbit_review(request: Request) -> Response:
+        run = manager.get(request.path_params["run_id"])
+        if request.url.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise ApiError(409, "Orbit Review only opens on the computer that runs the dashboard. Open the dashboard "
+                                "there at its 127.0.0.1 address and press the button again.")
+        return JSONResponse({"url": await run_in_threadpool(review.open, run)})
+
     async def examples_status(request: Request) -> Response:
         return JSONResponse(fetcher.status())
 
@@ -523,12 +604,14 @@ def create_app(settings: Settings, workspace_dir: Path, token: str | None = None
         Route("/api/runs/{run_id}/files/{name}", api(run_file)),
         Route("/api/runs/{run_id}/data.csv", api(run_csv)),
         Route("/api/runs/{run_id}/vizard", api(open_vizard), methods=["POST"]),
+        Route("/api/runs/{run_id}/orbit-review", api(open_orbit_review), methods=["POST"]),
         Route("/api/examples", api(examples_status), methods=["GET"]),
         Route("/api/examples", api(examples_install), methods=["POST"]),
     ]
-    app = Starlette(routes=routes)
+    app = Starlette(routes=routes, lifespan=lifespan)
     app.state.token = token
     app.state.manager = manager
+    app.state.review = review
     app.state.workspace = workspace
     return app
 
