@@ -541,7 +541,10 @@ import numpy as np
 from Basilisk.simulation import spacecraft
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simIncludeGravBody
 
-from basilisk_mcp.dash import event, param, run, watch
+from basilisk_mcp.dash import environment, event, param, run, watch
+
+EPOCH_UTC = "2026-12-25T02:00:00Z"  # UTC at simulation time 0
+environment(EPOCH_UTC)  # gives Orbit Review a ground track, station passes and eclipses
 
 altitude_km = param("altitude_km", 400.0, min=200, max=36000, description="circular orbit altitude")
 inclination_deg = param("inclination_deg", 51.6, min=0, max=180)

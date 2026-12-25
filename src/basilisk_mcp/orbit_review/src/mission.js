@@ -43,6 +43,31 @@ function shadow(r,sun,R){
  const a=Math.asin(Math.min(1,R/len(r))),b=Math.asin(Math.min(1,695700/len(rel)));
  return sep<=a-b?2:sep<a+b?1:0;
 }
+const spins=a=>a.every(s=>s.rot)&&len(sub(a[0].rot[0],a[Math.floor(a.length/2)].rot[0]))>1e-11;
+const lit=a=>a.every(s=>s.sun&&s.sun.length===3&&len(s.sun)>1e6);
+// Geocentric Sun, km, mean equator and equinox of date; about 0.01 deg from 1950 to 2050 (Vallado, algorithm 29).
+// The vendored satellite.sunPos is not used: it applies the degree conversion to only part of the mean anomaly.
+function sunVector(jd){
+ const T=(jd-2451545)/36525,g=(357.5277233+35999.05034*T)*D,ob=(23.439291-.0130042*T)*D;
+ const lon=(280.46+36000.77*T+1.914666471*Math.sin(g)+.019994643*Math.sin(2*g))*D;
+ const r=AU*(1.000140612-.016708617*Math.cos(g)-.000139589*Math.cos(2*g));
+ return [r*Math.cos(lon),r*Math.cos(ob)*Math.sin(lon),r*Math.sin(ob)*Math.sin(lon)]
+}
+// Fill only what a vehicle did not record. UTC stands in for UT1; precession and nutation are neglected.
+function modelEnvironment(m,env){
+ const jd0=satellite.jday(new Date(env.epoch));
+ for(const v of m.vehicles){
+   const a=v.rows;if(!a.length||!a.every(s=>s.r))continue;
+   v.modelRot=!spins(a);v.modelSun=!lit(a);
+   for(const s of a){
+     const jd=jd0+s.t/86400;
+     if(v.modelRot)s.rot=zrot(satellite.gstime(jd));
+     if(v.modelSun)s.sun=sunVector(jd)
+   }
+ }
+ m.env=env
+}
+const envNote=v=>[v.modelRot?'Earth rotation is GMST computed from the run epoch.':'',v.modelSun?'Sun direction is a low-precision analytic model.':'',v.modelRot||v.modelSun?'Computed, not recorded telemetry; precession and nutation are neglected.':''].filter(Boolean).join(' ');
 function setupMission(m){
  ensure(m.vehicles.length>0,'No sufficient position or telemetry records found.');
  ensure(ok(m.R)&&m.R>=6300&&m.R<6500,'This version supports Earth-centered recordings.');
@@ -50,8 +75,8 @@ function setupMission(m){
    const a=v.rows;
    ensure(a.length>1&&a.length<=240000,'2–240,000 samples required per spacecraft.');
    v.hasPos=a.every(s=>s.r&&s.r.length===3&&s.r.every(ok));v.hasAtt=a.every(s=>s.s?.length===3&&s.s.every(ok));
-   v.hasGeo=v.hasPos&&a.every(s=>s.rot)&&len(sub(a[0].rot[0],a[Math.floor(a.length/2)].rot[0]))>1e-11;
-   v.hasSun=v.hasPos&&a.every(s=>s.sun&&s.sun.length===3&&len(s.sun)>1e6);
+   v.hasGeo=v.hasPos&&spins(a);
+   v.hasSun=v.hasPos&&lit(a);
    v.hasTrack=a.some(s=>ok(s.track));
    ensure(v.hasPos||v.hasTrack||a.some(s=>s.wheels?.length),'No usable telemetry found.');
    for(let i=0;i<a.length;i++){

@@ -1,6 +1,7 @@
 """End-to-end tests, synthetic data only. No paid model calls."""
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -158,6 +159,33 @@ with sync_playwright() as pw, TemporaryDirectory() as temp:
         "PASS SGP4 historical fixture, UTC frame labels, no fabricated sensors, inertial camera, manual handshake UI",
         flush=True,
     )
+    rows = [[7e6 * math.cos(t * 0.00108), 7e6 * math.sin(t * 0.00108), 0.0] for t in range(0, 6000, 20)]
+    lines = [
+        {"t": "env", "central_body": "earth", "epoch_utc": "2026-12-25T12:00:00Z"},
+        {"t": "burn", "name": "<img src=x>", "time": 600, "dv_mps": 12.341},
+        {"t": "data", "label": "sat", "time": list(range(0, 6000, 20)), "fields": {"r_BN_N": rows}},
+    ]
+
+    def load_events(events):
+        body = "\n".join(json.dumps(e) for e in events).encode()
+        p.evaluate("mission.previous=true")
+        p.set_input_files("#loadA", {"name": "events.jsonl", "mimeType": "application/json", "buffer": body})
+        p.wait_for_function("()=>!mission.previous&&veh.name==='sat'")
+
+    load_events(lines)
+    check("veh.geo&&veh.sun&&umbra.length>0&&covCache.area>0")
+    assert "Computed · GMST rotation + analytic Sun" == p.locator("#sceneFlag").inner_text()
+    assert "2026-12-25 12:00:00 UTC" in p.locator("#modeText").inner_text()
+    assert "<img src=x> · 12.34 m/s" in p.locator("#phases").inner_text()
+    click("settings")
+    assert "not recorded telemetry" in p.locator("#modalContent").inner_text()
+    click("close")
+    for m in range(6):
+        p.evaluate("m=>setMode(m)", m)
+        check_language()
+    load_events(lines[2:])
+    check("!veh.geo&&!veh.sun&&$('sceneFlag').hidden&&!mission.env")
+    print("PASS dashboard epoch: computed ground track and eclipses, labels, burn on timeline, no-epoch run", flush=True)
     for w, h in [(1280, 720), (1024, 768), (390, 840), (320, 740)]:
         p.set_viewport_size({"width": w, "height": h})
         for m in range(6):

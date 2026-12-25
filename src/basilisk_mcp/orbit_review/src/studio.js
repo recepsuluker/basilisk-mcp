@@ -105,6 +105,8 @@ function cameraTools(){
  mode===1?badge('#ff8f94','X')+badge('#86dfa7','Y')+badge('#67c4ff','Z')+badge(amber,'Nadir'):
  badge(ac,'Past track')+badge('#88c3ff','Future track')+badge(amber,'Mask');
  $('sceneFlag').hidden=!assume||(veh.hasGeo&&veh.hasSun);$('sceneFlag').textContent='Approximate model';
+ const modelled=[veh.modelRot&&'GMST rotation',veh.modelSun&&'analytic Sun'].filter(Boolean);
+ if(modelled.length){$('sceneFlag').hidden=false;$('sceneFlag').textContent='Computed · '+modelled.join(' + ');$('sceneFlag').title=envNote(veh)}else $('sceneFlag').removeAttribute('title');
  space.style.touchAction=mode===2?'auto':'none';space.style.cursor=mode===2?'crosshair':'grab'
 }
 function setMode(m){
