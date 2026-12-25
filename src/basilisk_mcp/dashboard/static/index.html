@@ -107,6 +107,25 @@ main{flex:1;min-height:0;display:flex}
 .actions{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
 .actions .row{display:flex;gap:8px}.actions .row button{flex:1;white-space:nowrap;padding:8px 6px}.actions .row button:last-child{flex:none;padding:8px 12px}
 .hint{font-size:12px;color:var(--muted);padding:0 12px 12px;line-height:1.5}
+[data-panel=deltav]{height:45%}.panel.hidden+[data-panel=deltav]:not(.max){flex:1;height:auto}[data-panel=deltav].max{height:auto}
+#dvPlan,#dvRun{padding:4px 12px 12px;font-size:12px}
+#dvPlan label{display:flex;flex-direction:column;gap:3px;min-width:0;color:var(--muted);font-size:11px}
+#dvPlan input,#dvPlan select{background:var(--code);border:1px solid var(--line2);border-radius:5px;padding:5px 7px;font:12px var(--mono);width:100%;height:28px;min-width:0;color:var(--text)}
+.dvGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px 8px;align-items:end}
+.dvRow{border:1px solid var(--line);border-radius:7px;padding:7px 8px;margin-top:8px}
+.dvRow .top{display:flex;gap:6px;margin-bottom:7px;align-items:center}
+.dvActions{display:flex;gap:8px;margin:8px 0 10px}.dvActions button{flex:1;padding:6px;font-size:12px;white-space:nowrap}
+.dvTable{width:100%;border-collapse:collapse;font:11px var(--mono);color:var(--soft)}
+.dvTable th{color:var(--muted);font-weight:400;text-align:right;padding:3px 0 3px 6px;border-bottom:1px solid var(--line);vertical-align:bottom}
+.dvTable td{text-align:right;padding:3px 0 3px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dvTable th:first-child,.dvTable td:first-child{text-align:left;padding-left:0;white-space:normal;overflow-wrap:anywhere}
+.dvTable tr.sum td{color:var(--text)}.dvTable tr.total td{color:var(--amber)}
+.dvTable .wide{display:none}.panel.max .dvTable .wide{display:table-cell}
+.dvFeas{border-radius:6px;padding:6px 8px;margin-bottom:8px;border:1px solid var(--line2)}
+.dvFeas.yes{color:var(--green);border-color:#2c5c44}.dvFeas.no{color:var(--red);border-color:#6b3a34}
+.dvNote{color:var(--muted);font-size:11px;margin-top:6px}.dvNote.warn{color:var(--amber)}
+#dvResult.stale{opacity:.45}
+.panel.max #dvPlan:not([hidden]){display:grid;grid-template-columns:420px minmax(0,900px);gap:28px;align-items:start}.panel.max #dvRun{max-width:900px}
 #menu{position:fixed;top:52px;z-index:40;background:#101824;border:1px solid var(--line2);border-radius:8px;padding:8px;display:none;flex-direction:column;gap:2px;min-width:210px}
 #menu.open{display:flex}
 #menu label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:5px;font-size:13px;cursor:pointer}
@@ -178,6 +197,20 @@ main{flex:1;min-height:0;display:flex}
         <div class="hint" id="paramHint">Values declared with <code>param("name", default)</code> in the script appear here. They are used the next time the script starts. A parameter marked <b>live</b> can also change while the run is paused or running.</div>
       </div>
     </section>
+    <section class="panel" data-panel="deltav" data-title="Delta-V">
+      <div class="ph"><div class="tabs" id="dvTabs"><button data-tab="dvPlan" class="on">Delta-V</button><button data-tab="dvRun" title="Burns executed in this run">Executed</button></div><span class="spacer"></span><span class="tools"></span></div>
+      <div class="pb">
+        <div id="dvPlan">
+          <div>
+            <div class="dvGrid" id="dvInputs"></div>
+            <div id="dvRows"></div>
+            <div class="dvActions"><button id="dvAdd">+ Maneuver</button><button id="dvCalc" class="primary">Calculate</button></div>
+          </div>
+          <div id="dvResult" role="status"></div>
+        </div>
+        <div id="dvRun" hidden></div>
+      </div>
+    </section>
   </div>
 </main>
 <div id="menu" role="menu"></div>
@@ -205,7 +238,7 @@ const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toas
 
 // ---- state
 const S = { files: [], file: null, editable: true, dirty: false, saved: "", params: [], values: {}, runs: [], run: null, next: 0, status: "idle",
-  watches: {}, stop: 0, start: 0, simTime: 0, marks: [], vizard: false, paused: false, plots: store.get("plots", []), poll: 0 };
+  watches: {}, stop: 0, start: 0, simTime: 0, marks: [], burns: [], vizard: false, paused: false, plots: store.get("plots", []), poll: 0 };
 const COLORS = ["#7cc4ff", "#ffb547", "#7ee2a8", "#e6edf5", "#c792ea", "#ff8a7a"];
 
 // ---- panels: maximize, collapse, layout menu
@@ -233,7 +266,7 @@ for (const p of panels) {
   bMin.onclick = () => { p.classList.remove("max"); hidden.add(p.dataset.panel); applyLayout(); };
   tools.append(bMax, " ", bMin);
 }
-const PRESETS = { "All panels": [], "Code": ["timeline", "plots", "params", "runs"], "Visualization": ["files", "runs", "editor", "output"], "Analysis": ["files", "runs", "editor"] };
+const PRESETS = { "All panels": [], "Code": ["timeline", "plots", "params", "deltav", "runs"], "Visualization": ["files", "runs", "editor", "output"], "Analysis": ["files", "runs", "editor"] };
 function buildMenu() {
   const m = $("menu"); m.textContent = "";
   for (const p of panels) {
@@ -350,14 +383,14 @@ function setStatus(status, extra) {
   $("bVizard").disabled = !S.run || active;
 }
 function resetRunView() {
-  S.watches = {}; S.stop = 0; S.start = 0; S.simTime = 0; S.marks = []; S.next = 0; S.vizard = false;
+  S.watches = {}; S.stop = 0; S.start = 0; S.simTime = 0; S.marks = []; S.burns = []; S.next = 0; S.vizard = false;
   $("console").textContent = ""; $("figures").textContent = ""; $("events").textContent = ""; $("vizFigures").textContent = "";
   $("fill").style.width = "0"; $("marks").textContent = ""; $("tl-text").textContent = "no data"; $("bCsv").disabled = true;
-  renderPlots();
+  renderPlots(); renderBurns();
 }
 function logLine(text, cls) { const c = $("console"); const line = el("div", { textContent: text }); if (cls) line.className = cls; c.append(line); while (c.childElementCount > 6000) c.firstChild.remove(); }
 const fmtT = (s) => { if (!isFinite(s)) return "–"; const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (d ? d + " d " : "") + (d || h ? String(h).padStart(2, "0") + ":" : "") + String(m).padStart(2, "0") + ":" + r.toFixed(r < 10 && !d && !h && !m ? 2 : 0).padStart(2, "0"); };
-function addMark(time, name) { S.marks.push({ time, name }); drawMarks(); $("events").append(el("div", {}, el("span", { textContent: "T+ " + fmtT(time) }), el("span", { textContent: time.toFixed(1) + " s" }), el("span", { textContent: name }))); }
+function addMark(time, name, detail = "") { S.marks.push({ time, name }); drawMarks(); $("events").append(el("div", {}, el("span", { textContent: "T+ " + fmtT(time) }), el("span", { textContent: time.toFixed(1) + " s" }), el("span", { textContent: name + detail }))); }
 function drawMarks() {
   const box = $("marks"); box.textContent = ""; const span = (S.stop - S.start) || 0; if (!span) return;
   for (const m of S.marks) { const x = Math.min(100, Math.max(0, (m.time - S.start) / span * 100)); const tick = el("span", { title: m.name + " · T+ " + fmtT(m.time) }); tick.style.left = x + "%"; box.append(tick); }
@@ -380,6 +413,7 @@ function handle(ev) {
     case "span": S.start = Math.min(S.start, ev.start); S.stop = Math.max(S.stop, ev.stop); drawMarks(); break;
     case "progress": S.simTime = ev.time; S.stop = Math.max(S.stop, ev.stop); $("fill").style.width = ((ev.time - S.start) / ((S.stop - S.start) || 1) * 100).toFixed(2) + "%"; $("tl-text").textContent = "T+ " + fmtT(ev.time) + " / " + fmtT(S.stop); if (isActive()) $("statusText").textContent = S.status.toUpperCase() + " · " + Math.round(ev.fraction * 100) + "%"; break;
     case "event": addMark(ev.time, ev.name); break;
+    case "burn": S.burns.push(ev); addMark(ev.time, ev.name, ` · Δv ${ev.dv_mps.toFixed(2)} m/s`); scheduleBurns(); break;
     case "figure": { const img = el("img", { src: `/api/runs/${S.run}/files/${encodeURIComponent(ev.file)}?token=${encodeURIComponent(token)}`, alt: ev.title, loading: "lazy" }); $("figures").append(el("figure", {}, el("figcaption", { textContent: ev.title }), img)); const big = el("figure", {}, el("figcaption", { textContent: ev.title }), el("img", { src: img.src, alt: ev.title, loading: "lazy" })); big.onclick = () => { const on = !big.classList.contains("max"); for (const x of document.querySelectorAll(".max")) x.classList.remove("max"); if (on) big.classList.add("max"); }; $("vizFigures").append(big); syncPlotArea(); break; }
     case "paused": logLine("[dashboard] paused at T+ " + fmtT(ev.time), "note"); break;
     case "resumed": logLine("[dashboard] resumed", "note"); break;
@@ -425,6 +459,92 @@ function renderRuns() {
 async function refreshRuns() { const st = await api("/api/state"); S.runs = st.runs; S.files = st.files; renderRuns(); renderFiles(); return st; }
 function showTab(name) { for (const b of $("outTabs").children) b.classList.toggle("on", b.dataset.tab === name); for (const id of ["console", "figures", "events"]) $(id).hidden = id !== name; }
 for (const b of $("outTabs").children) b.onclick = () => showTab(b.dataset.tab);
+
+// ---- delta-v: planner (POST /api/deltav) and burns executed in this run
+const DV_LABELS = { from_altitude_km: "From altitude [km]", to_altitude_km: "To altitude [km]", via_altitude_km: "Via apoapsis [km]", altitude_km: "Altitude [km]", plane_change_deg: "Plane change [deg]", phase_angle_deg: "Phase angle [deg]", revolutions: "Revolutions", perigee_altitude_km: "Target perigee [km]", dv_mps: "Δv [m/s]" };
+const DV_TITLES = { phase_angle_deg: "Positive: the target is ahead", revolutions: "Whole number of phasing orbits", plane_change_deg: "Combined: split optimally over the two burns" };
+const DV_TYPES = {
+  hohmann: ["Hohmann transfer", { from_altitude_km: 400, to_altitude_km: 800 }],
+  bielliptic: ["Bi-elliptic transfer", { from_altitude_km: 400, to_altitude_km: 200000, via_altitude_km: 400000 }],
+  plane_change: ["Plane change", { altitude_km: 800, plane_change_deg: 1 }],
+  combined: ["Altitude + plane", { from_altitude_km: 400, to_altitude_km: 35786, plane_change_deg: 28.5 }],
+  phasing: ["Phasing", { altitude_km: 800, phase_angle_deg: 30, revolutions: 5 }],
+  deorbit: ["Deorbit", { altitude_km: 800, perigee_altitude_km: 50 }],
+  custom: ["Custom Δv", { dv_mps: 10 }],
+};
+const DV_BODIES = ["earth", "moon", "mars", "venus", "jupiter", "sun"];
+const DV_G0 = 9.80665;
+const DV = { body: "earth", isp: "220", massKind: "initial_mass_kg", mass: "500", available: "60", margin: "5", rows: [{ type: "hohmann", values: { ...DV_TYPES.hohmann[1] } }], ...store.get("deltav", {}) };
+if (!Array.isArray(DV.rows)) DV.rows = [];
+DV.rows = DV.rows.filter((row) => row && Object.hasOwn(DV_TYPES, row.type) && row.values);
+function dvChanged() { store.set("deltav", DV); if ($("dvResult").childElementCount) $("dvResult").classList.add("stale"); }
+function dvNumber(label, value, onValue, title) { const input = el("input", { type: "number", step: "any", value }); input.oninput = () => { onValue(input.value); dvChanged(); }; return el("label", { title: title || "" }, label, input); }
+function dvSelect(options, value, onValue, name) { const s = el("select"); s.setAttribute("aria-label", name); for (const [v, text] of options) s.append(el("option", { value: v, textContent: text, selected: v === value })); s.onchange = () => { onValue(s.value); dvChanged(); }; return s; }
+function renderPlanner() {
+  const top = $("dvInputs"); top.textContent = "";
+  top.append(el("label", {}, "Central body", dvSelect(DV_BODIES.map((b) => [b, b[0].toUpperCase() + b.slice(1)]), DV.body, (v) => { DV.body = v; }, "Central body")),
+    dvNumber("Isp [s]", DV.isp, (v) => { DV.isp = v; }),
+    el("label", {}, "Mass type", dvSelect([["initial_mass_kg", "Initial"], ["dry_mass_kg", "Dry"]], DV.massKind, (v) => { DV.massKind = v; }, "Mass type")),
+    dvNumber("Mass [kg]", DV.mass, (v) => { DV.mass = v; }),
+    dvNumber("Propellant [kg]", DV.available, (v) => { DV.available = v; }, "Available propellant, optional. Part of the initial mass."),
+    dvNumber("Δv margin [%]", DV.margin, (v) => { DV.margin = v; }));
+  const box = $("dvRows"); box.textContent = "";
+  DV.rows.forEach((row, index) => {
+    const type = dvSelect(Object.entries(DV_TYPES).map(([k, v]) => [k, v[0]]), row.type, (v) => { const old = row.values; row.type = v; row.values = { ...DV_TYPES[v][1] }; for (const k of Object.keys(row.values)) if (k in old) row.values[k] = old[k]; renderPlanner(); }, `Maneuver ${index + 1} type`);
+    const del = el("button", { className: "icon", title: "Remove maneuver", textContent: "×" }); del.setAttribute("aria-label", `Remove maneuver ${index + 1}`);
+    del.onclick = () => { DV.rows.splice(index, 1); renderPlanner(); dvChanged(); };
+    const fields = el("div", { className: "dvGrid" });
+    for (const k of Object.keys(DV_TYPES[row.type][1])) fields.append(dvNumber(DV_LABELS[k], row.values[k], (v) => { row.values[k] = v; }, DV_TITLES[k]));
+    box.append(el("div", { className: "dvRow" }, el("div", { className: "top" }, `${index + 1}`, type, del), fields));
+  });
+}
+$("dvAdd").onclick = () => { DV.rows.push({ type: "hohmann", values: { ...DV_TYPES.hohmann[1] } }); renderPlanner(); dvChanged(); };
+const fmtN = (v, d = 1) => typeof v === "number" && isFinite(v) ? v.toFixed(d) : "–";
+// Rows are [class, cell, cell, ...]; columns whose head starts with "*" show only when the panel is maximized.
+function dvTable(heads, rows) {
+  const cell = (tag, text, k) => el(tag, { textContent: text, className: heads[k][0] === "*" ? "wide" : "" });
+  const head = el("tr"), body = el("tbody"); heads.forEach((h, k) => head.append(cell("th", h.replace("*", ""), k)));
+  for (const [cls, ...cells] of rows) { const tr = el("tr", { className: cls }); cells.forEach((c, k) => tr.append(cell("td", c, k))); body.append(tr); }
+  return el("table", { className: "dvTable" }, el("thead", {}, head), body);
+}
+$("dvCalc").onclick = guard(async () => {
+  const out = $("dvResult"); out.classList.remove("stale"); out.textContent = "";
+  const num = (v) => v === "" || v === null || v === undefined ? undefined : Number(v);
+  const body = { central_body: DV.body, isp_s: num(DV.isp), [DV.massKind]: num(DV.mass), available_propellant_kg: num(DV.available), margin_percent: num(DV.margin),
+    maneuvers: DV.rows.map((row) => ({ type: row.type, name: DV_TYPES[row.type][0], ...Object.fromEntries(Object.entries(row.values).map(([k, v]) => [k, num(v)])) })) };
+  let r;
+  try { r = await api("/api/deltav", { method: "POST", body }); } catch (e) { out.append(el("div", { className: "dvFeas no", textContent: e.message.replace(/^INVALID_ARGUMENT: /, "") })); return; }
+  if (r.feasible !== null) out.append(el("div", { className: "dvFeas " + (r.feasible ? "yes" : "no"), textContent: r.feasible ? `Feasible: ${fmtN(r.remaining_propellant_kg)} kg and ${fmtN(r.remaining_dv_mps)} m/s left` : `Not feasible: ${fmtN(-r.remaining_propellant_kg)} kg or ${fmtN(-r.remaining_dv_mps)} m/s short` }));
+  const count = {}; for (const b of r.burns) count[b.maneuver] = b.burn;
+  const rows = r.burns.map((b) => ["", `${b.maneuver}. ${b.name}` + (count[b.maneuver] > 1 ? ` · burn ${b.burn}` : ""), b.dv_prn_mps ? b.dv_prn_mps.map((x) => fmtN(x)).join(" / ") : "–", fmtN(b.dv_mps), fmtN(b.propellant_kg), fmtN(b.mass_after_kg)]);
+  rows.push(["sum", "Subtotal", "", fmtN(r.subtotal_dv_mps), r.propellant_kg === null ? "–" : fmtN(r.propellant_kg - r.margin_propellant_kg), ""],
+    ["sum", `Margin ${r.margin_percent} %`, "", fmtN(r.margin_dv_mps), fmtN(r.margin_propellant_kg), ""],
+    ["total", "Total", "", fmtN(r.total_dv_mps), fmtN(r.propellant_kg), r.feasible === false ? "–" : fmtN(r.final_mass_kg)]);
+  out.append(dvTable(["Burn", "*Prograde / radial / normal [m/s]", "Δv [m/s]", "Prop. [kg]", "*Mass after [kg]"], rows));
+  if (r.final_mass_kg !== null && r.feasible !== false) out.append(el("div", { className: "dvNote", textContent: `Mass ${fmtN(r.initial_mass_kg)} kg before, ${fmtN(r.final_mass_kg)} kg after, margin included.` }));
+  for (const m of r.maneuvers) if (m.details.plane_change_split_deg) out.append(el("div", { className: "dvNote", textContent: `${m.maneuver}. Optimal plane change split: ${m.details.plane_change_split_deg.map((x) => fmtN(x, 2) + "°").join(" + ")}` }));
+  for (const w of r.warnings) out.append(el("div", { className: "dvNote warn", textContent: w }));
+  out.append(el("div", { className: "dvNote", textContent: r.assumptions.join(" ") }));
+  out.scrollIntoView({ block: "nearest" });
+});
+function renderBurns() {
+  const box = $("dvRun"); box.textContent = ""; const tab = $("dvTabs").children[1];
+  tab.textContent = "Executed" + (S.burns.length ? ` ${S.burns.length}` : "");
+  if (!S.burns.length) { box.append(el("div", { className: "dvNote", textContent: "No burns in this run. Use apply_burn(sc, name, time_s, [prograde, radial, normal]) between two run() calls, or report a burn with burn(name, time_s, dv_mps). See starter_hohmann.py." })); return; }
+  let dv = 0, kg = 0, known = 0;
+  const rows = S.burns.map((b) => {
+    dv += b.dv_mps; const has = b.isp_s > 0 && b.mass_kg > 0, used = has ? b.mass_kg * -Math.expm1(-b.dv_mps / (DV_G0 * b.isp_s)) : null;
+    if (has) { kg += used; known += 1; }
+    return ["", b.name, "T+ " + fmtT(b.time), b.dv_prn_mps ? b.dv_prn_mps.map((x) => fmtN(x)).join(" / ") : "–", fmtN(b.dv_mps), fmtN(dv), fmtN(used, 2)];
+  });
+  rows.push(["total", "Total", "", "", fmtN(dv), "", known ? fmtN(kg, 2) : "–"]);
+  box.append(dvTable(["Burn", "*Time", "*Prograde / radial / normal [m/s]", "Δv [m/s]", "Σ Δv [m/s]", "Prop. [kg]"], rows));
+  box.append(el("div", { className: "dvNote", textContent: known === S.burns.length ? "Propellant from the rocket equation with the isp and mass given for each burn." : `Propellant needs isp_s and mass_kg: given for ${known} of ${S.burns.length} burns.` }));
+}
+let burnsQueued = false;
+function scheduleBurns() { if (!burnsQueued) { burnsQueued = true; requestAnimationFrame(() => { burnsQueued = false; renderBurns(); }); } }
+for (const b of $("dvTabs").children) b.onclick = () => { for (const o of $("dvTabs").children) { o.classList.toggle("on", o === b); $(o.dataset.tab).hidden = o !== b; } };
+renderPlanner(); renderBurns();
 
 // ---- plots
 const seriesKeys = () => Object.entries(S.watches).flatMap(([label, w]) => Object.keys(w.fields).map((f) => label + "." + f));
@@ -502,7 +622,7 @@ async function refresh() { const st = await refreshRuns(); $("bExamples").textCo
   try {
     const st = await refresh();
     document.title = "Basilisk Dashboard · " + st.workspace.split(/[\\/]/).pop();
-    const wanted = store.get("file", null); const first = st.files.find((f) => f.path === wanted) || st.files.find((f) => f.path.endsWith(".py") && !f.path.includes("/")) || st.files[0];
+    const wanted = store.get("file", null); const first = st.files.find((f) => f.path === wanted) || st.files.find((f) => f.path === "starter_orbit.py") || st.files.find((f) => f.path.endsWith(".py") && !f.path.includes("/")) || st.files[0];
     if (first) await openFile(first.path);
     const active = st.runs.find((r) => r.id === st.active) || st.runs[0];
     if (active) await loadRun(active.id, active.status);

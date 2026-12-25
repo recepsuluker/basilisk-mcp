@@ -25,7 +25,8 @@ import sys
 import time
 from pathlib import Path
 
-__all__ = ["active", "param", "on_change", "watch", "run", "event", "progress", "vizard", "run_dir"]
+__all__ = ["active", "param", "on_change", "watch", "run", "event", "burn", "apply_burn", "progress", "vizard",
+           "run_dir"]
 
 SENTINEL = "\x1eDASH "
 #: Most samples of one watched message sent to the dashboard per chunk.
@@ -260,6 +261,43 @@ def progress(sim_time_s: float, stop_time_s: float) -> None:
 def event(name: str, time_s: float, kind: str = "event") -> None:
     """Mark a moment on the dashboard timeline (a burn, an eclipse entry, a mode change...)."""
     _emit("event", name=str(name), time=float(time_s), category=str(kind))
+
+
+def burn(name: str, time_s: float, dv_mps: float, *, dv_prn_mps=None, isp_s: float | None = None,
+         mass_kg: float | None = None) -> None:
+    """Report an executed burn to the Delta-V panel, the timeline and the Events tab.
+
+    ``dv_mps`` is the magnitude, ``dv_prn_mps`` the optional [prograde, radial, normal] vector and
+    ``mass_kg`` the mass before the burn. Only reports: use ``apply_burn`` to change the velocity.
+    """
+    _emit("burn", name=str(name), time=float(time_s), dv_mps=abs(float(dv_mps)),
+          dv_prn_mps=None if dv_prn_mps is None else [float(x) for x in dv_prn_mps],
+          isp_s=None if isp_s is None else float(isp_s), mass_kg=None if mass_kg is None else float(mass_kg))
+
+
+def apply_burn(sc, name: str, time_s: float, dv_prn_mps, *, isp_s: float | None = None,
+               mass_kg: float | None = None) -> float:
+    """Change the velocity of spacecraft ``sc`` by ``dv_prn_mps`` now, report it and return the delta-v [m/s].
+
+    Call it between two ``run`` calls, after ``InitializeSimulation``; ``time_s`` is the current
+    simulation time. The vector is [prograde, radial, normal]: along the velocity, the position and
+    the orbit normal relative to the central body at the origin of the simulation. The method is that of
+    Basilisk's scenarioOrbitManeuver. The simulated mass is not changed; ``isp_s`` and ``mass_kg``
+    (before the burn) are only used for the propellant shown in the dashboard.
+    """
+    import numpy as np
+
+    prograde, radial, normal = (float(x) for x in dv_prn_mps)
+    position = sc.dynManager.getStateObject(sc.hub.nameOfHubPosition)
+    velocity = sc.dynManager.getStateObject(sc.hub.nameOfHubVelocity)
+    r = np.array(position.getState(), dtype=float).flatten()
+    v = np.array(velocity.getState(), dtype=float).flatten()
+    h = np.cross(r, v)
+    dv = prograde * v / np.linalg.norm(v) + radial * r / np.linalg.norm(r) + normal * h / np.linalg.norm(h)
+    velocity.setState(v + dv)
+    size = float(np.linalg.norm(dv))
+    burn(name, time_s, size, dv_prn_mps=[prograde, radial, normal], isp_s=isp_s, mass_kg=mass_kg)
+    return size
 
 
 def vizard(sim, task_name: str, spacecraft, **kwargs):
