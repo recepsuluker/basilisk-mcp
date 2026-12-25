@@ -47,3 +47,29 @@ jobs:
         run: pip install -e ".[test]"
       - name: Tests (Basilisk-dependent tests are skipped)
         run: pytest -q
+
+  orbit-review:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/basilisk_mcp/orbit_review
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install
+        run: |
+          pip install -e "$GITHUB_WORKSPACE" playwright
+          python -m playwright install --with-deps chromium
+      - name: Build the viewer
+        run: python -B build.py
+      - name: Record reader and geometry tests
+        run: node tests/records.cjs examples/sample
+      - name: Launcher and MCP tests
+        run: python -B tests/bridge.py
+      - name: Browser acceptance tests
+        run: python -B tests/acceptance.py

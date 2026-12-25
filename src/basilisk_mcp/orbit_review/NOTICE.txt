@@ -3,6 +3,7 @@ Orbit Review | third-party materials
 Earth daytime layer: NASA Blue Marble, from basemap-data v1.3.9, bmng.jpg
 https://github.com/matplotlib/basemap/blob/v1.3.9/packages/basemap_data/src/mpl_toolkits/basemap_data/bmng.jpg
 SHA of source blob 22eb7f714db4e9f7a533a044ef0a9129a719d8cc
+The bundled src/earth.jpg is a modified copy: resized from 5400x2700 to 3240x1620 and recompressed as JPEG.
 World land outlines, simplified boundaries and populated places: Made with Natural Earth.
 Public domain. https://www.naturalearthdata.com/
 https://github.com/nvkelso/natural-earth-vector/tree/master/geojson
