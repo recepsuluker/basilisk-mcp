@@ -26,6 +26,7 @@ header{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 
 header .brand{font-weight:700;letter-spacing:3px;font-size:15px;white-space:nowrap}
 header .file{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 header .spacer{flex:1}
+header button{flex:none;white-space:nowrap}
 .status{display:flex;align-items:center;gap:8px;font:12px var(--mono);white-space:nowrap}
 .status i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .status.running{color:var(--green)}.status.running i{background:var(--green)}
@@ -128,6 +129,7 @@ main{flex:1;min-height:0;display:flex}
   <button id="bPause" disabled>Pause</button>
   <button id="bStop" disabled>Stop</button>
   <button id="bVizard" class="link" disabled>Open in Vizard</button>
+  <button id="bReview" class="link" title="Orbit Review: 3-D orbit, ground track and events in a new browser tab" disabled>Open in Orbit Review</button>
 </header>
 <main>
   <div class="col" id="colLeft">
@@ -347,7 +349,7 @@ function setStatus(status, extra) {
   $("bRun").disabled = active || !S.file || !S.file.endsWith(".py");
   $("bPause").disabled = !active; $("bPause").textContent = status === "paused" ? "Resume" : "Pause";
   $("bStop").disabled = !active; $("bApply").disabled = !active;
-  $("bVizard").disabled = !S.run || active;
+  $("bVizard").disabled = $("bReview").disabled = !S.run || active;
 }
 function resetRunView() {
   S.watches = {}; S.stop = 0; S.start = 0; S.simTime = 0; S.marks = []; S.next = 0; S.vizard = false;
@@ -416,6 +418,11 @@ $("bStop").onclick = guard(() => control("stop"));
 $("bApply").onclick = guard(() => control(S.status === "paused" ? "resume" : "apply", true));
 $("bRestart").onclick = guard(async () => { if (isActive()) { await control("stop"); for (let i = 0; i < 40 && isActive(); i++) await new Promise((r) => setTimeout(r, 200)); } await startRun(); });
 $("bVizard").onclick = guard(async () => { const r = await api(`/api/runs/${S.run}/vizard`, { method: "POST", body: {} }); toast("Vizard started with " + r.file); });
+$("bReview").onclick = guard(async () => {
+  const tab = window.open("", "_blank"); // opened before the request, or the browser blocks it as a pop-up
+  if (!tab) throw new Error("The browser blocked the new tab. Allow pop-ups for this page and try again.");
+  try { const r = await api(`/api/runs/${S.run}/orbit-review`, { method: "POST", body: {} }); tab.opener = null; tab.location.replace(r.url); } catch (e) { tab.close(); throw e; }
+});
 $("bCsv").onclick = () => { for (const label of Object.keys(S.watches)) window.open(`/api/runs/${S.run}/data.csv?label=${encodeURIComponent(label)}&token=${encodeURIComponent(token)}`); };
 function renderRuns() {
   const box = $("runs"); box.textContent = "";

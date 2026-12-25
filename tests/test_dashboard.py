@@ -1,6 +1,10 @@
 """Dashboard: workspace safety, parameter scan, and running a script end to end."""
 
+import os
 import time
+import urllib.error
+import urllib.request
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from starlette.testclient import TestClient
@@ -162,3 +166,92 @@ def test_unmodified_script_gets_a_vizard_file(client):
     manager = client.app.state.manager
     target = manager.vizard_file(manager.get(run["id"]))
     assert target is not None and target.name == "vizard.bin" and target.stat().st_size > 0
+
+
+POSITION = (
+    "import json\n"
+    "from basilisk_mcp.dash import SENTINEL\n"
+    "print(SENTINEL + json.dumps({'t': 'data', 'label': 'sat', 'time': [0.0, 10.0], 'fields':"
+    " {'r_BN_N': [[7e6, 0, 0], [7e6, 75e3, 0]], 'v_BN_N': [[0, 7500, 0], [0, 7500, 0]]}}))\n"
+)
+
+
+@pytest.fixture
+def local_client(tmp_path):
+    """Like ``client``, but reached through the loopback address, as Orbit Review requires."""
+    app = create_app(Settings(data_dir=tmp_path / "data"), tmp_path / "ws", token=TOKEN,
+                     allowed_hosts=("127.0.0.1", "lab-pc"))
+    with TestClient(app, base_url="http://127.0.0.1:8765", headers={"X-Dash-Token": TOKEN}) as test_client:
+        yield test_client
+
+
+def finished_run(client, script):
+    client.put("/api/file", json={"path": "review.py", "content": script})
+    run = client.post("/api/runs", json={"path": "review.py"}).json()
+    data = wait_for_exit(client, run["id"])
+    assert data["run"]["status"] == "ok", data["events"]
+    return run["id"]
+
+
+def test_orbit_review_opens_runs_on_one_shared_server(local_client):
+    review = local_client.app.state.review
+    first, second = finished_run(local_client, POSITION), finished_run(local_client, POSITION)
+    assert review.server is None
+    urls = []
+    for run_id in (first, second):
+        response = local_client.post(f"/api/runs/{run_id}/orbit-review", json={})
+        assert response.status_code == 200, response.text
+        urls.append(urlsplit(response.json()["url"]))
+        assert parse_qs(urls[-1].fragment)["run"] == [f"dashboard/{run_id}"]
+    assert urls[0].hostname == "127.0.0.1" and urls[0].netloc == urls[1].netloc
+    page = f"http://{urls[0].netloc}/"
+    with urllib.request.urlopen(page, timeout=10) as response:
+        assert response.status == 200 and b"Orbit Review" in response.read()
+    review.close()
+    with pytest.raises(urllib.error.URLError):
+        urllib.request.urlopen(page, timeout=2)
+
+
+def test_orbit_review_needs_token_and_loopback_host(local_client):
+    path = f"/api/runs/{finished_run(local_client, POSITION)}/orbit-review"
+    assert local_client.post(path, headers={"X-Dash-Token": "wrong"}).status_code == 401
+    assert local_client.post(path, headers={"Host": "evil.example"}).status_code == 403
+    assert local_client.post("/api/runs/9999/orbit-review").status_code == 404
+    remote = local_client.post(path, headers={"Host": "lab-pc:8765"})
+    assert remote.status_code == 409 and "127.0.0.1" in remote.json()["error"]
+    assert local_client.app.state.review.server is None
+
+
+def test_orbit_review_explains_unusable_runs(local_client, monkeypatch):
+    run_id = finished_run(local_client, "print('no data')\n")
+    response = local_client.post(f"/api/runs/{run_id}/orbit-review")
+    assert response.status_code == 404 and "r_BN_N" in response.json()["error"]
+
+    run_id = finished_run(local_client, POSITION)
+    path = f"/api/runs/{run_id}/orbit-review"
+    run = local_client.app.state.manager.get(run_id)
+    run.status = "running"
+    assert "in progress" in local_client.post(path).json()["error"]
+    run.status = "ok"
+    with monkeypatch.context() as patch:
+        patch.setattr("basilisk_mcp.orbit_review.review.LIMIT", 10)
+        assert local_client.post(path).status_code == 413
+    with open(run.folder / "events.jsonl", "a", encoding="utf-8") as handle:
+        handle.write('{"t": "da')
+    assert "incomplete" in local_client.post(path).json()["error"]
+
+
+def test_orbit_review_copies_a_vizard_file_saved_elsewhere(local_client, tmp_path):
+    saved = tmp_path / "ws" / "mine.bin"
+    script = (
+        "import json\nfrom pathlib import Path\nfrom basilisk_mcp.dash import SENTINEL\n"
+        "Path('mine.bin').write_bytes(b'viz')\n"
+        "print(SENTINEL + json.dumps({'t': 'vizard', 'file': str(Path('mine.bin').resolve())}))\n"
+    )
+    first, second = finished_run(local_client, script), finished_run(local_client, script)
+    assert local_client.post(f"/api/runs/{second}/orbit-review").status_code == 200
+    run = local_client.app.state.manager.get(second)
+    assert (run.folder / "vizard.bin").read_bytes() == b"viz" and saved.is_file()
+    os.utime(saved, (time.time() + 60, time.time() + 60))
+    stale = local_client.post(f"/api/runs/{first}/orbit-review")
+    assert stale.status_code == 409 and "mine.bin" in stale.json()["error"]
