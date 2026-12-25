@@ -30,6 +30,7 @@ setMode=function(m){
  $('nav').innerHTML=titles.map((t,i)=>btn('tab:'+i,icon(['orbit','cube','map','lab','link','pulse'][i])+t,m===i?'on':'','aria-pressed="'+(m===i)+'"')).join('');
  tree();cameraTools();if(m===3)lab();update()
 };
+const utcText=epoch=>new Date(epoch+now().t*1000).toISOString().replace('T',' ').slice(0,19);
 metrics=function(){
  if(mode===4)return operationsView();if(mode===5)return telemetryView();
  originalMetrics();
@@ -38,6 +39,7 @@ metrics=function(){
  }
  if(mission.catalog&&mode===0)$('metrics').insertAdjacentHTML('beforeend',block('Catalog record',pair('NORAD',esc(veh.norad))+pair('Element epoch',new Date(veh.elementEpoch).toISOString().slice(0,16).replace('T',' '))+
  '<p class="note">SGP4 · TEME · Predicted orbit. '+(mission.historical?'Archived example.':Math.abs(mission.epoch+now().t*1000-veh.elementEpoch)>7*864e5?'Elements are over 7 days old.':'')+'</p>'))
+ if(mission.env&&mode===0)$('metrics').insertAdjacentHTML('beforeend',block('Environment',pair('Epoch · T+0',esc(mission.env.epoch_utc))+pair('UTC',utcText(mission.env.epoch))+pair('Illumination',lightName(now()))+(envNote(veh)?'<p class="note">'+envNote(veh)+'</p>':''),envNote(veh)?'Computed':''))
 };
 update=function(){
  originalUpdate();
@@ -46,7 +48,8 @@ update=function(){
   if(!$('viewBtn'))$('camTools').insertAdjacentHTML('afterbegin',square('view:open','eye','View and quick targets').replace('<button ','<button id="viewBtn" '));
   if(mission.shell)$('sceneKey').innerHTML=badge(ac,mission.vehicles.length+' spacecraft')+badge('#9eb7ff',mission.shell.planes+' planes')+badge(amber,fleetState().visible.length+' in view');
   $('origin').textContent=mission.catalog?(mission.historical?'ARCHIVED CATALOG · SGP4':'CATALOG · SGP4'):mission.shell?'ATLAS · SIMULATION':mission.demo?'SIMULATION · DEMO':mission.kind;
-  if(mission.catalog){$('modeText').textContent='TEME · '+new Date(mission.epoch+now().t*1000).toISOString().replace('T',' ').slice(0,19)+' UTC';if(!mission.historical&&!$('liveBtn'))$('camTools').insertAdjacentHTML('afterbegin',btn('catalog:live','Now','liveBtn','id="liveBtn"'))}
+  if(mission.catalog){$('modeText').textContent='TEME · '+utcText(mission.epoch)+' UTC';if(!mission.historical&&!$('liveBtn'))$('camTools').insertAdjacentHTML('afterbegin',btn('catalog:live','Now','liveBtn','id="liveBtn"'))}
+  if(mission.env&&mode!==1&&veh.geo)$('modeText').textContent=(mode?'Ground track · ECEF · ':'Earth-centered · ECI · ')+utcText(mission.env.epoch)+' UTC';
   if(mode===2)$('sceneScale').textContent='Shift + click · Add station'
  }
 };

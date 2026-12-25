@@ -151,11 +151,17 @@ function mergeSeries(m,list,summary){
  m.channels=list;m.kind=m.kind==='Vizard BIN'?'BIN + NPZ':'MCP · NPZ'
 }
 function readEvents(text){
- const records=new Map(),marks=[];
+ const records=new Map(),marks=[];let env=null;
  for(const l of text.split('\n')){
    if(!l.trim())continue;
    const e=JSON.parse(l);
    if(e.t==='event'&&ok(e.time))marks.push({t:e.time,label:String(e.name).slice(0,80)});
+   if(e.t==='burn'&&typeof e.name==='string'&&ok(e.time)&&ok(e.dv_mps))marks.push({t:e.time,label:e.name.slice(0,80)+' · '+e.dv_mps.toFixed(2)+' m/s'});
+   if(e.t==='env'){
+     ensure(e.central_body==='earth','Central bodies other than Earth are not supported.');
+     const epoch=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(e.epoch_utc)?Date.parse(e.epoch_utc):NaN;
+     ensure(ok(epoch),'Invalid environment epoch. ISO 8601 UTC is required.');env={epoch,epoch_utc:e.epoch_utc}
+   }
    if(e.t!=='data'||!e.fields?.r_BN_N||!Array.isArray(e.time))continue;
    const vec3=v=>Array.isArray(v)&&v.length===3&&v.every(ok);
    ensure(e.time.length<=240000&&e.time.every(ok)&&e.time.every((_,i)=>vec3(e.fields.r_BN_N[i])&&['v_BN_N','sigma_BN'].every(k=>!e.fields[k]||vec3(e.fields[k][i]))),'Dashboard samples are missing or corrupt.');
@@ -163,7 +169,7 @@ function readEvents(text){
    let rows=records.get(e.label);
    e.time.forEach((t,i)=>{let f=e.fields;rows.set(t,{t,r:mul(f.r_BN_N[i],.001),v:f.v_BN_N?mul(f.v_BN_N[i],.001):null,s:f.sigma_BN?.[i]})})
  }
- return {marks,vehicles:Array.from(records,([label,dat])=>({name:String(label),rows:[...dat.values()].sort((x,y)=>x.t-y.t)}))}
+ return {marks,env,vehicles:Array.from(records,([label,dat])=>({name:String(label),rows:[...dat.values()].sort((x,y)=>x.t-y.t)}))}
 }
 async function missionFrom(files,label){
  let m={R:RE,mu:MU,vehicles:[],kind:'Dashboard',marks:[]},npz,meta,spec,events,params;
@@ -189,5 +195,10 @@ async function missionFrom(files,label){
  }
  if(meta?.maneuvers)for(let a of meta.maneuvers)if(ok(a.time_s))m.marks.push({t:a.time_s,label:'Maneuver · '+Number(a.dv_mps).toFixed(2)+' m/s'});
  m.name=label||files.find(f=>/\.(bin|npz|jsonl)$/.test(f.name))?.name||'Local recording';
- m.params={summary:meta,spec,params};return setupMission(m)
+ m.params={summary:meta,spec,params};
+ if(events?.env){
+   modelEnvironment(m,events.env);
+   m.params.environment={epoch_utc:events.env.epoch_utc,vehicles:m.vehicles.map(v=>({name:v.name,rotation:v.modelRot?'computed GMST':v.modelRot===false?'recorded':'none',sun:v.modelSun?'computed analytic model':v.modelSun===false?'recorded':'none'}))}
+ }
+ return setupMission(m)
 }

@@ -55,7 +55,7 @@ function summary(){
  return {source:mission.demo?'synthetic':'import',clock_s:s.t,frame:s.id,earth_radius_km:R,
   altitude_km:s.h,speed_km_s:s.speed,inc_deg:s.inc,angle_definition:veh.hasTrack?'attitude tracking error':veh.hasAtt&&veh.hasPos?'body Z to nadir':undefined,angle_deg:s.err,
   angle_sample_s:s.trackTime??s.t,threshold_deg:threshold,peak_deg:peak?.err,peak_s:peak?.t,peak_rpm:wheel?.rpm,
-  elevation_deg:s.el,mask_deg:mask,shadow:s.shade,approx_rotation:!!(assume&&!veh.hasGeo),approx_sun:!!(assume&&!veh.hasSun),
+  elevation_deg:s.el,mask_deg:mask,shadow:s.shade,approx_rotation:!!(veh.modelRot||assume&&!veh.hasGeo),approx_sun:!!(veh.modelSun||assume&&!veh.hasSun),
   first20_angle_windows:ranges(alarms),first20_station_windows:veh.geo?ranges(passes):null,first20_umbra_windows:veh.sun?ranges(umbra):null,
   coverage_pct:covCache?.area,comparison:comparison?.rows?.length?{field:metric,rms:comparison.rms,max:comparison.max,peak_s:comparison.peak}:undefined,
   mc:mc?{time:mc.t,n:mc.N,sigma_r_m:mc.sigR,sigma_v_mps:mc.sigV,p05_km:mc.p05,median_km:mc.median,p95_km:mc.p95}:undefined}
@@ -92,7 +92,7 @@ function reportBody(){
  const a=summary(),s=now();
  return '<h3>'+esc(veh.name)+' · '+esc(mission.kind)+' · T+ '+timeText(s.t)+'</h3>'+
  rowsTable([['Altitude',fmt(s.h,3)+' km'],['Speed',fmt(s.speed,4)+' km/s'],[errName(),fmt(s.err,3)+'°'],['Maximum angle',ok(a.peak_deg)?fmt(a.peak_deg)+'° · '+tm(a.peak_s):'—'],['Above-threshold intervals',ok(a.peak_deg)?threshold+'° · '+alarms.length:'—'],['Peak wheel speed',fmt(a.peak_rpm,1)+' rpm'],['Station',esc(station.name)+' · '+mask+'°'],['Geometric pass count',veh.geo?passes.length:'—'],['Umbra intervals',veh.sun?umbra.length:'—'],['Observed global area',covCache?fmt(covCache.area,2)+' %':'—'],...(mc?[['Perigee P05 / P95',fmt(mc.p05)+' / '+fmt(mc.p95)+' km · '+tm(mc.t)]]:[]),...(a.comparison?[['A/B RMS · '+esc(metric),fmt(a.comparison.rms,4)+' '+metricsList[metric][1]]]:[])])+
- '<p>'+esc(assume?'Approximate environment model enabled. If Earth rotation is missing, initial angle is '+angle+'°; if Sun data is missing, a fixed direction is used. ':'')+'Sphere radius '+fmt(R,4)+' km. Passes are calculated from recorded samples. No RF link or fault diagnosis can be inferred.</p>'+
+ '<p>'+esc(assume?'Approximate environment model enabled. If Earth rotation is missing, initial angle is '+angle+'°; if Sun data is missing, a fixed direction is used. ':'')+esc(envNote(veh)?'T+0 = '+mission.env.epoch_utc+'. '+envNote(veh)+' ':'')+'Sphere radius '+fmt(R,4)+' km. Passes are calculated from recorded samples. No RF link or fault diagnosis can be inferred.</p>'+
  '<h3>Mission sequence · first 60 events</h3>'+rowsTable(events.slice(0,60).map(e=>[esc(e.label),timeText(e.t)]))+
  '<p>Orbit Review · Engineering preview. Attitude and wheel channels in demo flights are synthetic.</p>'
 }

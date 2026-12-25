@@ -4,9 +4,10 @@ Everything here is optional and degrades gracefully: run the same script with pl
 ``python`` and ``param`` returns its default, ``watch`` still creates a recorder,
 ``run`` executes the whole simulation, and nothing is printed.
 
-    from basilisk_mcp.dash import param, watch, run, event
+    from basilisk_mcp.dash import param, watch, run, event, environment
 
     dt = param("dt_s", 10.0, min=0.1, max=60)
+    environment("2026-12-25T12:00:00Z")  # UTC at simulation time 0
     ...
     rec = watch(sim, "dynTask", sc.scStateOutMsg, ["r_BN_N", "v_BN_N"], label="spacecraft")
     sim.InitializeSimulation()
@@ -14,7 +15,8 @@ Everything here is optional and degrades gracefully: run the same script with pl
 
 Inside the dashboard, ``param`` values come from the Parameters panel, watched
 messages are streamed to the live plots while the simulation runs, and ``run`` honours
-the Pause / Resume / Stop buttons between chunks of simulated time.
+the Pause / Resume / Stop buttons between chunks of simulated time. ``environment``
+states the UTC epoch of the run, so Orbit Review can compute Earth rotation and Sun direction.
 """
 
 from __future__ import annotations
@@ -23,9 +25,10 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
-__all__ = ["active", "param", "on_change", "watch", "run", "event", "progress", "vizard", "run_dir"]
+__all__ = ["active", "param", "on_change", "watch", "run", "event", "environment", "progress", "vizard", "run_dir"]
 
 SENTINEL = "\x1eDASH "
 #: Most samples of one watched message sent to the dashboard per chunk.
@@ -260,6 +263,34 @@ def progress(sim_time_s: float, stop_time_s: float) -> None:
 def event(name: str, time_s: float, kind: str = "event") -> None:
     """Mark a moment on the dashboard timeline (a burn, an eclipse entry, a mode change...)."""
     _emit("event", name=str(name), time=float(time_s), category=str(kind))
+
+
+def environment(epoch_utc: str | datetime) -> None:
+    """State the UTC epoch of simulation time 0 for an Earth-centered run.
+
+    ``epoch_utc`` is an ISO 8601 string such as ``"2026-12-25T12:00:00Z"`` or a ``datetime``;
+    without a UTC offset it is taken as UTC. Orbit Review uses it to compute Earth rotation
+    (GMST) and an analytic Sun direction for the ground track, station passes and eclipses.
+    It does not change the simulation. Raises TypeError or ValueError for an invalid epoch.
+    """
+    if isinstance(epoch_utc, str):
+        text = epoch_utc.strip()
+        try:
+            epoch = datetime.fromisoformat(text[:-1] + "+00:00" if text[-1:] in ("Z", "z") else text)
+        except ValueError:
+            raise ValueError(f"epoch_utc must be an ISO 8601 date and time such as '2026-12-25T12:00:00Z', "
+                             f"got {epoch_utc!r}") from None
+    elif isinstance(epoch_utc, datetime):
+        epoch = epoch_utc
+    else:
+        raise TypeError(f"epoch_utc must be an ISO 8601 string or a datetime, got {type(epoch_utc).__name__}")
+    if epoch.utcoffset() is None:
+        epoch = epoch.replace(tzinfo=timezone.utc)  # noqa: UP017 - this file also runs on Python < 3.11
+    try:
+        epoch = epoch.astimezone(timezone.utc)  # noqa: UP017
+    except OverflowError:
+        raise ValueError(f"epoch_utc is out of range: {epoch_utc!r}") from None
+    _emit("env", central_body="earth", epoch_utc=epoch.replace(tzinfo=None).isoformat() + "Z")
 
 
 def vizard(sim, task_name: str, spacecraft, **kwargs):
