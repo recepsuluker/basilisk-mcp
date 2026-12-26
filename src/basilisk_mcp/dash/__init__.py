@@ -39,6 +39,8 @@ MAX_POINTS_PER_CHUNK = 400
 _params: dict[str, dict] = {}
 _callbacks: dict[str, list] = {}
 _watches: list[dict] = []
+#: Called with (sim, stop time [s]) before a chunked run; the launcher sizes its Vizard recording with it.
+_horizon: list = []
 _overrides: dict | None = None
 _control_seq = 0
 
@@ -242,6 +244,8 @@ def run(sim, stop_time_s: float, *, start_time_s: float = 0.0, chunks: int = 200
         sim.ConfigureStopTime(macros.sec2nano(stop_time_s))
         sim.ExecuteSimulation()
         return True
+    for prepare in _horizon:
+        prepare(sim, stop_time_s)
     chunks = max(1, int(chunks))
     span = stop_time_s - start_time_s
     _emit("span", start=start_time_s, stop=stop_time_s)

@@ -35,3 +35,14 @@ def test_unknown_run_is_an_error_message(tmp_path, capsys):
                                       "--no-browser"])
     assert args.func(args) == 2
     assert "dashboard/9999" in capsys.readouterr().err
+
+
+def test_opens_the_latest_recording_unless_the_demo_is_requested(tmp_path, monkeypatch, capsys):
+    opened = []
+    monkeypatch.setattr(Local, "url", lambda self, run=None, time=None: opened.append(run) or "http://127.0.0.1/")
+    monkeypatch.setattr(Local, "serve_forever", lambda self, *a: None)
+    monkeypatch.setattr(History, "listing", lambda self: [{"id": "dashboard/0002"}, {"id": "dashboard/0001"}])
+    for option in ([], ["--latest"], ["--demo"]):
+        args = build_parser().parse_args(["--data-dir", str(tmp_path), "orbit-review", "--no-browser", *option])
+        assert args.func(args) == 0
+    assert opened == ["dashboard/0002", "dashboard/0002", None]

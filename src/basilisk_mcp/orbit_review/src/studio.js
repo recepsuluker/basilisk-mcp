@@ -78,9 +78,10 @@ function recalculate(){
  environment(veh,R,station,mask,assume,angle);
  passes=veh.geo?intervals(veh.rows,'el',mask):[];
  shadows=veh.sun?intervals(veh.rows,'shade',1):[];umbra=veh.sun?intervals(veh.rows,'shade',2):[];
- alarms=intervals(veh.tracking||veh.rows,'err',threshold);
+ // Without attitude tracking data there is no pointing target to deviate from.
+ alarms=veh.hasTrack?intervals(veh.tracking||veh.rows,'err',threshold):[];
  covCache=veh.geo?coverage(veh,R,mask):null;
- events=[...mission.marks,...pins,...alarms.map((q,i)=>({t:q.time,label:(veh.hasTrack?'Deviation ':'Off nadir ')+(i+1)+' · '+fmt(q.val,1)+'°'})),
+ events=[...mission.marks,...pins,...alarms.map((q,i)=>({t:q.time,label:'Deviation '+(i+1)+' · '+fmt(q.val,1)+'°'})),
  ...edges(passes,station.name+' · AOS',station.name+' · LOS',station.name+' · in view'),
  ...edges(umbra,'Umbra entry','Umbra exit','In umbra')];
  if(!events.length)events=[{t:veh.start,label:'Start'},{t:veh.end,label:'End of recording'}];
@@ -135,7 +136,7 @@ function plotBlock(k,title,limit,u,precision=2){
 }
 function metrics(){
  const s=now(),has=veh.hasPos,orient=ok(s.err);
- const profile=orient?plotBlock('err',errName(),threshold,'°'):has?plotBlock('h','Altitude history',null,'km'):plotBlock('rpm','Peak wheel speed',null,'rpm',0);
+ const profile=orient&&(veh.hasTrack||!has)?plotBlock('err',errName(),threshold,'°'):has?plotBlock('h','Altitude history',null,'km'):plotBlock('rpm','Peak wheel speed',null,'rpm',0);
  if(mode===0){
    $('metrics').innerHTML=(has?block('Orbital state',boxes([['Altitude',fmt(s.h,1),'km'],['Speed',fmt(s.speed,3),'km/s'],['Inclination',fmt(s.inc,2),'°'],['Eccentricity',fmt(s.e,5),'']]),'№ '+s.id):block('Telemetry','<p class="note">Orbital data missing.</p>'))+
    profile+(veh.geo?block('Ground track','<canvas id="tinyMap" aria-label="Ground track preview"></canvas><div class="lineinfo"><span>'+esc(station.name)+'</span><b>'+fmt(s.el,1)+'° · '+(s.el>=mask?'In view':'Below elevation mask')+'</b></div>',btn('tab:2',icon('map'),'square','aria-label="Open ground network"')):
@@ -150,7 +151,7 @@ function metrics(){
    (s.rate?pair('Angular rate',fmt(len(s.rate),4)+' °/s'):'')+(s.rateErr?pair('Rate error',fmt(len(s.rateErr),4)+' °/s'):'')+
    btn('shape',icon('cube')+(customShape?'Change model':'Load OBJ model'),'full'))+
    block('Reaction wheels',wheels||'<p class="note">No reaction-wheel data in this record.</p>',s.wheels?.length||'')+
-   block('Threshold events',eventButtons(alarms,veh.hasTrack?'Deviation':'Off nadir')+'<div style="height:6px"></div>'+envButton(),alarms.length)
+   block('Threshold events',eventButtons(alarms,'Deviation')+'<div style="height:6px"></div>'+envButton(),alarms.length)
  }else if(mode===2){
    const stPick='<label class="field">Ground station<select id="stPick">'+opts(stations.map((a,i)=>[i,a.name]),stations.indexOf(station))+'</select></label>';
    $('metrics').innerHTML=block('Ground network',stPick+'<div class="spacer"></div>'+envButton())+

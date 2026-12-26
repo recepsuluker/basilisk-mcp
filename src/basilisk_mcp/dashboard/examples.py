@@ -41,6 +41,17 @@ def installed_version(python: str) -> str | None:
     return lines[-1].strip() if out.returncode == 0 and lines else None
 
 
+def find_python() -> str | None:
+    """An interpreter with Basilisk in the usual place of a source build: ``~/basilisk/.venv``."""
+    folder = Path.home() / "basilisk"
+    for name in (".venv", "venv"):
+        for relative in ("Scripts/python.exe", "bin/python"):
+            python = folder / name / relative
+            if python.is_file() and installed_version(str(python)):
+                return str(python)
+    return None
+
+
 def _get(url: str, timeout: float = 30.0) -> bytes:
     if not url.startswith("https://"):
         raise ValueError("only https downloads are allowed")

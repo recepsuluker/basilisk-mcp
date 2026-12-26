@@ -15,7 +15,8 @@ The command prints a URL that contains an access token and opens it in the brows
 ![The dashboard after running an orbit script](images/dashboard.png)
 
 If Basilisk is installed in a different Python environment than basilisk-mcp, name that
-interpreter; the dashboard itself keeps running where it is and only your scripts use it:
+interpreter; the dashboard itself keeps running where it is and only your scripts use it.
+A source build in `~/basilisk/.venv` is found without this option:
 
 ```
 basilisk-mcp --python path/to/python dashboard
@@ -41,9 +42,14 @@ back and offers presets. `Esc` leaves the maximized view.
 
 A script that knows nothing about the dashboard runs as it would with `python script.py`
 from its own folder. `plt.show()` does not open windows; the figures are saved and shown
-in the *Figures* tab. *Stop* terminates the process. If the script calls
-`vizSupport.enableUnityVisualization` without `saveFile` (as most official examples do),
-a Vizard file is recorded in the run folder, so *Open in Vizard* works after the run.
+in the *Figures* tab. *Stop* terminates the process.
+
+Every simulation with a Basilisk `Spacecraft` is recorded for Vizard in the run folder, so
+*Open in Vizard* works after the run even if the script never mentions Vizard. The recorder
+runs after the script's own modules and does not change the results. Long runs get fewer
+frames (about 10,000), and at most five simulations are recorded per script. Scripts that
+set `saveFile` or stream live to Vizard keep their own settings. To turn it off, set the
+environment variable `BSK_DASH_VIZARD=0` before starting the dashboard.
 
 ![An official Basilisk example run unmodified](images/dashboard-example.png)
 
@@ -70,7 +76,7 @@ run(sim, 6000.0)                                      # instead of ConfigureStop
 | `environment(epoch_utc)` | States the UTC date of simulation time 0, for example `"2026-12-25T02:00:00Z"`. Orbit Review computes Earth rotation and the Sun direction from it. |
 | `apply_burn(sc, name, time_s, dv_prn_mps, isp_s=, mass_kg=)` | Changes the spacecraft's velocity between two `run` calls by [prograde, radial, normal] m/s and reports the burn. Returns the delta-v. |
 | `burn(name, time_s, dv_mps, dv_prn_mps=, isp_s=, mass_kg=)` | Only reports a burn the script performs itself. |
-| `vizard(sim, task, spacecraft)` | Records a Vizard file so *Open in Vizard* works for the run. |
+| `vizard(sim, task, spacecraft)` | Records a Vizard file with your own options (reaction wheels, thrusters, ...); a plain recording is made without it. |
 
 Outside the dashboard these helpers do nothing special: `param` returns the default and
 `run` executes the whole simulation, so the same script still works from a terminal.

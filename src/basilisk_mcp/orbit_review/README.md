@@ -13,12 +13,12 @@ pipx install "basilisk-mcp[basilisk]"
 basilisk-mcp orbit-review
 ```
 
-The viewer opens in the default browser, starts with an ATLAS demonstration constellation and offers the completed-run history if recordings are available. The local server listens only on 127.0.0.1. Keep the terminal open while using it; press Ctrl+C to stop.
+The viewer opens in the default browser, shows your newest recording and offers the history of completed runs. Without recordings, or with `--demo`, it shows the synthetic ATLAS constellation. The local server listens only on 127.0.0.1. Keep the terminal open while using it; press Ctrl+C to stop.
 
 ```bash
-basilisk-mcp orbit-review --latest
+basilisk-mcp orbit-review --demo
 basilisk-mcp orbit-review --run s01234567/r001 --time 860
-basilisk-mcp --data-dir /path/to/data orbit-review --latest
+basilisk-mcp --data-dir /path/to/data orbit-review
 ```
 
 Use the actual session/run ID from the history. Dashboard run IDs have the form `dashboard/<id>`. The ordinary Basilisk configuration and data-directory precedence are respected. After a dashboard run, the **Open in Orbit Review** button opens it directly.

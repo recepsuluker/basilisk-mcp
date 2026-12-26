@@ -375,8 +375,12 @@ def cmd_dashboard(args) -> int:
     import uvicorn
 
     from .dashboard import create_app, ensure_starter
+    from .dashboard.examples import find_python, installed_version
 
     settings = load_settings(args.config, data_dir=args.data_dir, python=args.python)
+    version = installed_version(settings.python)
+    if version is None and settings.python == sys.executable and (found := find_python()):
+        settings.python, version = found, installed_version(found)
     workspace = Path(args.workspace).expanduser() if args.workspace else Path.home() / "basilisk-workspace"
     ensure_starter(workspace)
     port = args.port
@@ -396,8 +400,6 @@ def cmd_dashboard(args) -> int:
     if not local:
         print("WARNING: the dashboard runs your scripts. Anyone who can reach this address and knows the "
               "token can run code on this machine. Use a trusted network or an SSH tunnel.", file=sys.stderr)
-    from .dashboard.examples import installed_version
-    version = installed_version(settings.python)
     if version:
         print(f"Basilisk {version} ({settings.python})")
     else:

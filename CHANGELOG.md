@@ -12,6 +12,10 @@
 - The dashboard opens a run in Orbit Review with one button. `dash.environment(epoch_utc)` gives a run the date needed
   for its ground track, station passes and eclipses.
 - Links from the README on PyPI to files in the repository are rewritten to GitHub.
+- Every dashboard run with a Basilisk spacecraft is recorded for Vizard, so *Open in Vizard* also works for scripts
+  that never enable it. Results are unchanged.
+- `basilisk-mcp orbit-review` opens the newest recording; `--demo` shows the synthetic fleet. The dashboard finds
+  Basilisk in `~/basilisk/.venv` by itself.
 - CI runs the Orbit Review numerical, server and browser tests.
 - Fix: *Open in Vizard* could pick the script instead of the recording when a script uses `saveFile=__file__`.
 - Fix: Pause and Stop retry on Windows when the script is reading the control file.

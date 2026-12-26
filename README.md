@@ -140,8 +140,8 @@ A browser tab opens on a starter orbit scenario. Press **Run**.
 * **Runs what you already have.** Any Basilisk Python script runs unmodified, from its own
   folder. *Get Basilisk examples* brings the official example scenarios into the workspace.
 * **Figures without windows.** Every matplotlib figure the script shows appears on the page.
-* **Vizard in one click.** If the script calls `enableUnityVisualization`, the run records a
-  Vizard file even when the script leaves `saveFile` out, and *Open in Vizard* plays it.
+* **Vizard in one click.** Every run with a Basilisk spacecraft is recorded, also when the
+  script never enables Vizard, and *Open in Vizard* plays it.
 * **Live plots and a timeline** for scripts that add two lines: `watch(...)` a message and
   advance the simulation with `run(sim, stop_time)`. Pause, resume and stop work between chunks.
 * **Parameters panel.** Values declared with `param("name", default)` become inputs. Change
@@ -168,7 +168,8 @@ run(sim, 6000.0)                                           # live plots, pause, 
 ```
 
 These helpers do nothing special outside the dashboard, so the same script still runs with
-plain `python`. If Basilisk lives in another Python environment, point the dashboard at it:
+plain `python`. If Basilisk lives in another Python environment than basilisk-mcp and not in
+`~/basilisk/.venv`, point the dashboard at it:
 `basilisk-mcp --python path/to/python dashboard`. Full guide:
 [docs/dashboard.md](docs/dashboard.md).
 
@@ -207,8 +208,8 @@ environment("2026-12-25T02:00:00Z")    # UTC at simulation time 0
 It also opens runs made through Claude, without a date and so without a ground track, and works on its own:
 
 ```bash
-basilisk-mcp orbit-review             # constellations and local run history
-basilisk-mcp orbit-review --latest    # newest completed recording
+basilisk-mcp orbit-review             # your newest recording, with the run history
+basilisk-mcp orbit-review --demo      # a synthetic demo fleet
 basilisk-mcp orbit-review --export-html OrbitReview-Fleet.html
 ```
 

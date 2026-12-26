@@ -456,10 +456,12 @@ def launch(args):
         if args.mcp:
             serve_mcp(local)
             return 0
-        if args.latest:
+        if not args.run and not args.demo:
             runs = local.data.listing()
             if runs:
                 args.run = runs[0]["id"]
+            else:
+                print("No recorded runs yet: showing the demo fleet.", file=sys.stderr)
         try:
             url = local.url(args.run, args.time)
         except ValueError as err:
@@ -480,7 +482,8 @@ def add_arguments(parser):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--mcp", action="store_true", help="run the optional read-only stdio MCP server")
     mode.add_argument("--run", help="open a completed run ID, e.g. s01234567/r001 or dashboard/123")
-    mode.add_argument("--latest", action="store_true", help="open the most recent supported recording")
+    mode.add_argument("--latest", action="store_true", help="open the most recent recording (default)")
+    mode.add_argument("--demo", action="store_true", help="open the synthetic demo fleet instead of a recording")
     mode.add_argument("--export-html", metavar="PATH", help="write a standalone offline HTML viewer and exit")
     parser.add_argument("--time", type=float, help="initial time in seconds (with --run or --latest)")
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser automatically")

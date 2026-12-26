@@ -291,3 +291,32 @@ def test_vizard_file_named_after_the_script_is_not_the_script(local_client):
     assert recording.name.endswith("_UnityViz.bin") and recording.parent.name == "_VizFiles"
     assert local_client.post(f"/api/runs/{run_id}/orbit-review").status_code == 200
     assert (manager.get(run_id).folder / "vizard.bin").read_bytes() == recording.read_bytes()
+
+
+NEVER_ENABLES_VIZARD = VIZARD_ONLY.replace(
+    'vizSupport.enableUnityVisualization(sim, "t", sc, saveFile=__file__)\n', "").replace(", vizSupport", "")
+
+
+@pytest.mark.basilisk
+def test_scripts_that_never_enable_vizard_are_recorded(local_client, monkeypatch):
+    run_id = finished_run(local_client, NEVER_ENABLES_VIZARD)
+    manager = local_client.app.state.manager
+    recording = manager.vizard_file(manager.get(run_id))
+    assert recording == manager.get(run_id).folder / "vizard.bin" and recording.stat().st_size > 1000
+    launched = []
+    monkeypatch.setattr("basilisk_mcp.dashboard.app.vizard.launch",
+                        lambda settings, target: launched.append(target) or {"file": str(target)})
+    assert local_client.post(f"/api/runs/{run_id}/vizard").status_code == 200
+    assert launched == [recording]
+    assert local_client.post(f"/api/runs/{run_id}/orbit-review").status_code == 200
+
+
+@pytest.mark.basilisk
+def test_automatic_recording_is_bounded_and_keeps_the_plot_style(local_client):
+    script = ("import matplotlib\n"
+              + NEVER_ENABLES_VIZARD.replace("600.0", "2.0e6").replace("sec2nano(10.0)", "sec2nano(20.0)")
+              .replace("sim.Initialize", "before = dict(matplotlib.rcParams)\nsim.Initialize")
+              + "assert dict(matplotlib.rcParams) == before\nprint('frames', sim.TaskList[-1].TaskData.TaskPeriod)\n")
+    run_id = finished_run(local_client, script)
+    logs = [e for e in local_client.get(f"/api/runs/{run_id}/events").json()["events"] if e["t"] == "log"]
+    assert any("frames 200000000000" in str(e) for e in logs), logs  # 1e5 steps of 20 s: one frame every 200 s
