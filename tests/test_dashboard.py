@@ -12,6 +12,8 @@ from starlette.testclient import TestClient
 from basilisk_mcp.config import Settings
 from basilisk_mcp.dashboard.app import Workspace, create_app, ensure_starter, scan_params
 
+from .conftest import requires_basilisk
+
 TOKEN = "test-token"
 
 
@@ -122,7 +124,7 @@ def test_only_python_scripts_run(client):
     assert client.post("/api/runs", json={"path": "missing.py"}).status_code == 400
 
 
-@pytest.mark.basilisk
+@requires_basilisk
 def test_starter_scenario_streams_live_data_and_csv(client):
     pytest.importorskip("Basilisk")
     ensure_starter(client.workspace)
@@ -139,7 +141,7 @@ def test_starter_scenario_streams_live_data_and_csv(client):
     assert csv[0] == "time_s,r_BN_N_1,r_BN_N_2,r_BN_N_3,v_BN_N_1,v_BN_N_2,v_BN_N_3" and len(csv) > 100
 
 
-@pytest.mark.basilisk
+@requires_basilisk
 def test_unmodified_script_gets_a_vizard_file(client):
     pytest.importorskip("Basilisk")
     script = (
@@ -283,7 +285,7 @@ sim.ExecuteSimulation()
 '''
 
 
-@pytest.mark.basilisk
+@requires_basilisk
 def test_vizard_file_named_after_the_script_is_not_the_script(local_client):
     run_id = finished_run(local_client, VIZARD_ONLY)
     manager = local_client.app.state.manager
@@ -297,7 +299,7 @@ NEVER_ENABLES_VIZARD = VIZARD_ONLY.replace(
     'vizSupport.enableUnityVisualization(sim, "t", sc, saveFile=__file__)\n', "").replace(", vizSupport", "")
 
 
-@pytest.mark.basilisk
+@requires_basilisk
 def test_scripts_that_never_enable_vizard_are_recorded(local_client, monkeypatch):
     run_id = finished_run(local_client, NEVER_ENABLES_VIZARD)
     manager = local_client.app.state.manager
@@ -311,7 +313,7 @@ def test_scripts_that_never_enable_vizard_are_recorded(local_client, monkeypatch
     assert local_client.post(f"/api/runs/{run_id}/orbit-review").status_code == 200
 
 
-@pytest.mark.basilisk
+@requires_basilisk
 def test_automatic_recording_is_bounded_and_keeps_the_plot_style(local_client):
     script = ("import matplotlib\n"
               + NEVER_ENABLES_VIZARD.replace("600.0", "2.0e6").replace("sec2nano(10.0)", "sec2nano(20.0)")
