@@ -15,7 +15,7 @@ from basilisk_mcp.codegen import generate_script, vizard_period
 from basilisk_mcp.errors import BskMcpError
 from basilisk_mcp.manager import Manager
 from basilisk_mcp.server import create_server
-from basilisk_mcp.vizard import launch
+from basilisk_mcp.vizard import find_vizard, launch
 
 from .conftest import requires_basilisk
 
@@ -133,3 +133,17 @@ async def test_auto_open_after_run(settings, tmp_path):
         run = await client.call_tool("run_simulation", {"session": sid, "duration_s": 600, "vizard": True})
         assert run.structured_content["vizard"]["launched"] is True
     assert wait_for(log)
+
+
+def test_mission_view_build_comes_before_a_downloaded_vizard(settings, tmp_path, monkeypatch):
+    monkeypatch.setattr("basilisk_mcp.vizard.sys.platform", "win32")
+    monkeypatch.setattr("basilisk_mcp.vizard.Path.home", lambda: tmp_path)
+    downloaded = tmp_path / "Vizard" / "Vizard" / "Vizard.exe"
+    own = tmp_path / "VizardMissionView" / "VizardMissionView.exe"
+    for exe in (downloaded, own):
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"")
+    settings.vizard_path = ""
+    assert find_vizard(settings) == own
+    own.unlink()
+    assert find_vizard(settings) == downloaded

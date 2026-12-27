@@ -33,6 +33,32 @@ Claude answers with numbers you can check (settling time 418 s → 376 s, final 
 0.138° → 0.002°), an explanation (the wheels saturate at 0.2 N·m), a comparison
 plot, Vizard open on your screen, and, if you ask, the exact Python script it ran.
 
+<p align="center">
+  <a href="https://github.com/recepsuluker/vizard-mission-view/blob/master/Documents/MissionView/mission-view.mp4"><img src="https://raw.githubusercontent.com/recepsuluker/vizard-mission-view/master/Documents/MissionView/mission-view.gif" width="100%" alt="A Hohmann transfer from the dashboard, played in Vizard with Mission View: orbit, ground track, night side and spacecraft"></a>
+</p>
+<p align="center"><sub>A Hohmann transfer from 400 to 1000 km: written and run in the dashboard, played in
+<a href="https://github.com/recepsuluker/vizard-mission-view">Vizard with Mission View</a>. <a href="https://github.com/recepsuluker/vizard-mission-view/blob/master/Documents/MissionView/mission-view.mp4">Watch the full video</a> (1 min).</sub></p>
+
+**Contents:** [Two ways to work](#two-ways-to-work) · [What you can ask](#what-you-can-ask) ·
+[Get started](#get-started-in-5-minutes) · [Dashboard](#dashboard) · [Delta-V budgets](#delta-v-budgets) ·
+[Vizard with Mission View](#vizard-with-mission-view) · [Orbit Review](#orbit-review) ·
+[One-click scenarios](#one-click-scenarios) · [What's inside](#whats-inside) ·
+[Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Troubleshooting](#troubleshooting) ·
+[Roadmap](#roadmap)
+
+## How it fits together
+
+| Step | What happens | Who does it |
+|---|---|---|
+| 1. Describe | You ask Claude, or write a script in the dashboard | you |
+| 2. Build | The scenario becomes a Basilisk script with checked parameters and units | basilisk-mcp |
+| 3. Simulate | The script runs on your own computer | [Basilisk](https://github.com/AVSLab/basilisk) |
+| 4. Analyze | Orbit, attitude, wheels, drag and delta-v are computed and plotted | basilisk-mcp |
+| 5. Look | The recorded run plays in 3-D | [Vizard](https://avslab.github.io/basilisk/Vizard/Vizard.html), or [Vizard with Mission View](https://github.com/recepsuluker/vizard-mission-view) |
+
+Simulations stay on your computer. When you use the chat, Claude sees the results it needs to answer you; the dashboard
+works without Claude.
+
 ## Two ways to work
 
 | | Chat with Claude | Dashboard |
@@ -96,7 +122,13 @@ basilisk-mcp doctor
 </details>
 
 Plain `pip install "basilisk-mcp[basilisk]"` works too, ideally inside a virtual
-environment. To work on the code instead, clone the repository and run
+environment.
+
+> **Which version do I get?** PyPI has 0.6.0. Delta-V budgets, Orbit Review and the date and burn functions
+> (`environment`, `apply_burn`) are part of 0.7.0, which is on GitHub and not yet on PyPI. To use them now, install with
+> `pipx install --force "basilisk-mcp[basilisk] @ git+https://github.com/recepsuluker/basilisk-mcp"`.
+
+To work on the code instead, clone the repository and run
 `pip install -e ".[dev]"`.
 
 `doctor` checks that Basilisk imports and runs a short orbit simulation. Every line
@@ -116,7 +148,8 @@ settings, and saves a backup. Then **quit Claude completely** (tray or menu-bar 
 
 Download [Vizard](https://avslab.github.io/basilisk/Vizard/VizardDownload.html) for your
 platform and unzip it into your home folder as `Vizard`. Check with
-`basilisk-mcp vizard --find`.
+`basilisk-mcp vizard --find`. If you want charts, passes and burns next to the 3-D view, build
+[Vizard with Mission View](#vizard-with-mission-view) instead.
 
 **4. Ask**
 
@@ -188,10 +221,36 @@ In a script, `apply_burn(sc, "Burn 1", t, [prograde, radial, normal])` performs 
 lists it in the panel. `starter_hohmann.py`, which is in every new workspace, shows this for a 400 to 800 km transfer.
 Budgets assume impulsive burns and two-body motion; finite-burn, gravity and drag losses are not included.
 
+## Vizard with Mission View
+
+Vizard shows what the spacecraft does. [Our unofficial fork of it](https://github.com/recepsuluker/vizard-mission-view) adds what you would otherwise plot by hand,
+on the same clock as the 3-D scene.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/recepsuluker/vizard-mission-view/master/Documents/MissionView/orbit.jpg" width="100%" alt="Vizard with Mission View: the Earth with an orbit, orbital state, altitude and speed charts, burns and an event timeline">
+</p>
+
+| View | What it adds |
+|---|---|
+| **Orbit** | altitude, speed, orbital elements, charts over the run, and a timeline of burns, eclipses and station passes |
+| **Ground** | ground track on a flat map, station coverage, a table of passes and eclipses with CSV export |
+| **Attitude** | attitude parameters, body rate, and the angle of each axis to nadir and to the Sun |
+| **Delta-V** | every burn with its components and propellant |
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/recepsuluker/vizard-mission-view/master/Documents/MissionView/ground.jpg" width="49%" alt="Ground view: world map with ground track, station circles and a table of passes and eclipses">
+  <img src="https://raw.githubusercontent.com/recepsuluker/vizard-mission-view/master/Documents/MissionView/spacecraft.jpg" width="49%" alt="Close view of the spacecraft over East Africa">
+</p>
+
+It also has inertial, Earth-fixed and Hill cameras, a presentation mode, and picture and video recording. You build it
+once with Unity ([instructions](https://github.com/recepsuluker/vizard-mission-view#get-started)); the dashboard's **Open in Vizard** button then finds it by
+itself in `VizardMissionView` in your home folder. Without it, the button opens the official Vizard. So far it has been
+tested on Windows.
+
 ## Orbit Review
 
-Press **Open in Orbit Review** after a dashboard run to see it on a 3-D Earth with ground track, station passes,
-eclipses and coverage. Orbit Review is a local browser viewer that complements Vizard.
+`basilisk-mcp orbit-review` opens your newest run on a 3-D Earth with ground track, station passes, eclipses and
+coverage. Orbit Review is a local browser viewer that complements Vizard.
 
 <p align="center">
   <img src="docs/images/orbit-review.png" width="49%" alt="Orbit Review: the orbit of a dashboard run around a 3-D Earth with timeline and ground track">
@@ -246,7 +305,7 @@ Put these behind desktop shortcuts and each scenario is a double-click:
 | **Basilisk modules** | spacecraft hub · gravity (Earth, Moon, Mars, Sun, Venus, Jupiter; J2 for Earth and Mars) · reaction wheels (Honeywell HR12/14/16) · atmospheric drag (exponential Earth atmosphere) · impulsive maneuvers (Δv burns) · external torque · navigation · inertial and nadir pointing · tracking error · MRP feedback control · wheel torque mapping |
 | **Templates** | `basic_orbit`, `attitude_feedback_torque`, `attitude_feedback_rw` (mirroring the official Basilisk examples), `nadir_pointing_rw`, `hohmann_transfer` and `drag_decay` |
 | **Results** | settling time, final error, wheel speed vs. limit, orbit elements, J2 secular rates, energy drift, drag decay rate vs. theory, total Δv and propellant estimate, plots, CSV |
-| **3-D** | any run can record a Vizard file and open it with one call, command or click |
+| **3-D** | any run can record a Vizard file and open it with one call, command or click, in Vizard or in [Vizard with Mission View](https://github.com/recepsuluker/vizard-mission-view) |
 | **Dashboard** | local web page: code editor, run control, console, matplotlib figures, live plots with CSV export, timeline, parameter panel, run history, Basilisk's official examples |
 
 Full references: [tools](docs/tools.md) · [modules and parameters](docs/modules.md) ·
@@ -298,9 +357,9 @@ pip install -e ".[dev]" && pytest
 
 **Done:** atmospheric drag and orbit decay · impulsive maneuvers and Hohmann planning ·
 the dashboard · delta-v budgets · 3-D Earth view, ground track, station passes and eclipses
-in Orbit Review.
+in Orbit Review · [Vizard with Mission View](https://github.com/recepsuluker/vizard-mission-view).
 
-**Next:** mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
+**Next:** 0.7.0 on PyPI · a ready-made Mission View download · mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
 building C/C++ modules from the dashboard · a standalone launcher for Windows, macOS and
 Linux · sensor noise models · Monte Carlo studies. Ideas and pull requests are welcome.
 
@@ -308,7 +367,8 @@ Linux · sensor noise models · Monte Carlo studies. Ideas and pull requests are
 
 [Basilisk](https://avslab.github.io/basilisk/) is developed by the Autonomous Vehicle
 Systems (AVS) Lab at the University of Colorado Boulder together with the Laboratory
-for Atmospheric and Space Physics (LASP), and is released under the ISC license. If you
+for Atmospheric and Space Physics (LASP), and is released under the ISC license. Vizard is
+made by the AVS Lab too; Vizard with Mission View is a fork of its open-source project. If you
 publish results obtained with Basilisk, please cite it as its documentation describes.
 The design of this server was informed by [GMAT-mcp](https://github.com/dcajacob/GMAT-mcp).
 

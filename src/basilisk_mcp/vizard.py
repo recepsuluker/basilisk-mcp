@@ -37,7 +37,8 @@ def candidate_paths() -> list[Path]:
                  home / "Downloads" / "Vizard", home / "Desktop" / "Vizard", home / "Desktop" / "Vizard_Windows64",
                  Path(os.environ.get("LOCALAPPDATA", home)) / "Programs" / "Vizard",
                  Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Vizard"]
-        found = []
+        # A Vizard with the Mission View panels, built from source, comes before a downloaded one
+        found = [home / "VizardMissionView" / "VizardMissionView.exe"]
         for root in roots:
             found += [root / "Vizard.exe", *sorted(root.glob("*/Vizard.exe"))]
         return found

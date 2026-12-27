@@ -45,6 +45,13 @@ If Vizard is somewhere else, set its path in the config file (or the
 vizard_path = "C:/Users/you/Tools/Vizard/Vizard.exe"
 ```
 
+### Vizard with Mission View (optional, Windows)
+
+[vizard-mission-view](https://github.com/recepsuluker/vizard-mission-view) is our unofficial fork of Vizard with orbit charts, a ground track, station passes,
+eclipses, attitude plots and burns around the 3-D scene. Build it once as its README describes. basilisk-mcp looks for
+`%USERPROFILE%\VizardMissionView\VizardMissionView.exe` first, so it opens before a downloaded Vizard. Set
+`vizard_path` to choose another one.
+
 The Basilisk wheel from PyPI already includes the `vizInterface` module that writes
 Vizard files; nothing has to be compiled.
 

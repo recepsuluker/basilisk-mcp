@@ -101,17 +101,17 @@ Finite-burn, gravity and drag losses are not included; cover them with the margi
 `apply_burn` changes the velocity, not the simulated mass, and the time must be a multiple of the integration step.
 If several spacecraft burn in one run, the totals add them up.
 
-## Open in Orbit Review
+## Orbit Review
 
 ![Ground track, coverage and station passes of a dashboard run](images/orbit-review-ground.png)
 
-After a run, *Open in Orbit Review* shows it on a 3-D Earth. The script must watch `r_BN_N` (and `v_BN_N`) of an
+`basilisk-mcp orbit-review` shows a finished run on a 3-D Earth in the browser. The script must watch `r_BN_N` (and `v_BN_N`) of an
 Earth-orbiting spacecraft or record a Vizard file. Call `environment(epoch_utc)` to fill in the ground track, station
 passes and eclipses. These come from sidereal time and an analytic Sun position, not from recorded data, and are
 labeled *Computed*. Precession is neglected: if the simulation uses J2000 axes, the ground track is off by up to
 about 0.5° in 2026. Entry, exit and pass times are those of the nearest recorded sample.
 
-The button works on the computer that runs the dashboard. See the [Orbit Review guide](orbit-review.md).
+See the [Orbit Review guide](orbit-review.md).
 
 ## Security
 
