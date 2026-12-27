@@ -48,7 +48,9 @@ vizard_path = "C:/Users/you/Tools/Vizard/Vizard.exe"
 ### Vizard with Mission View (optional, Windows)
 
 [vizard-mission-view](https://github.com/recepsuluker/vizard-mission-view) is our unofficial fork of Vizard with orbit charts, a ground track, station passes,
-eclipses, attitude plots and burns around the 3-D scene. Build it once as its README describes. basilisk-mcp looks for
+eclipses, attitude plots and burns around the 3-D scene. Download the zip from its
+[releases page](https://github.com/recepsuluker/vizard-mission-view/releases/latest) and unzip it into your home folder.
+basilisk-mcp looks for
 `%USERPROFILE%\VizardMissionView\VizardMissionView.exe` first, so it opens before a downloaded Vizard. Set
 `vizard_path` to choose another one.
 

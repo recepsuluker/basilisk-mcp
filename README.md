@@ -124,9 +124,7 @@ basilisk-mcp doctor
 Plain `pip install "basilisk-mcp[basilisk]"` works too, ideally inside a virtual
 environment.
 
-> **Which version do I get?** PyPI has 0.6.0. Delta-V budgets, Orbit Review and the date and burn functions
-> (`environment`, `apply_burn`) are part of 0.7.0, which is on GitHub and not yet on PyPI. To use them now, install with
-> `pipx install --force "basilisk-mcp[basilisk] @ git+https://github.com/recepsuluker/basilisk-mcp"`.
+Already installed? `pipx upgrade basilisk-mcp` brings you to the newest version.
 
 To work on the code instead, clone the repository and run
 `pip install -e ".[dev]"`.
@@ -148,7 +146,7 @@ settings, and saves a backup. Then **quit Claude completely** (tray or menu-bar 
 
 Download [Vizard](https://avslab.github.io/basilisk/Vizard/VizardDownload.html) for your
 platform and unzip it into your home folder as `Vizard`. Check with
-`basilisk-mcp vizard --find`. If you want charts, passes and burns next to the 3-D view, build
+`basilisk-mcp vizard --find`. If you want charts, passes and burns next to the 3-D view, use
 [Vizard with Mission View](#vizard-with-mission-view) instead.
 
 **4. Ask**
@@ -242,10 +240,12 @@ on the same clock as the 3-D scene.
   <img src="https://raw.githubusercontent.com/recepsuluker/vizard-mission-view/master/Documents/MissionView/spacecraft.jpg" width="49%" alt="Close view of the spacecraft over East Africa">
 </p>
 
-It also has inertial, Earth-fixed and Hill cameras, a presentation mode, and picture and video recording. You build it
-once with Unity ([instructions](https://github.com/recepsuluker/vizard-mission-view#get-started)); the dashboard's **Open in Vizard** button then finds it by
-itself in `VizardMissionView` in your home folder. Without it, the button opens the official Vizard. So far it has been
-tested on Windows.
+It also has inertial, Earth-fixed and Hill cameras, a presentation mode, and picture and video recording.
+
+**Install (Windows):** download
+[VizardMissionView-Windows64.zip](https://github.com/recepsuluker/vizard-mission-view/releases/latest) and unzip it into
+your home folder, so that you get `VizardMissionView\VizardMissionView.exe`. The dashboard's **Open in Vizard** button
+then finds it by itself. Without it, the button opens the official Vizard. On macOS and Linux, use the official Vizard.
 
 ## Orbit Review
 
@@ -359,7 +359,7 @@ pip install -e ".[dev]" && pytest
 the dashboard · delta-v budgets · 3-D Earth view, ground track, station passes and eclipses
 in Orbit Review · [Vizard with Mission View](https://github.com/recepsuluker/vizard-mission-view).
 
-**Next:** 0.7.0 on PyPI · a ready-made Mission View download · mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
+**Next:** mission sequences and a targeter · SPICE ephemerides and third-body gravity ·
 building C/C++ modules from the dashboard · a standalone launcher for Windows, macOS and
 Linux · sensor noise models · Monte Carlo studies. Ideas and pull requests are welcome.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-27
 
 - **Delta-V budgets**: new tool `delta_v_budget` and a Delta-V panel in the dashboard. Hohmann, bi-elliptic, plane
   change, combined (optimal split), phasing, deorbit and custom burns; margin, propellant from the rocket equation and
@@ -10,7 +10,7 @@
 - **Orbit Review**: a local browser viewer (`basilisk-mcp orbit-review`) with a 3-D Earth, ground track, station
   passes, eclipses, coverage, constellations, SGP4 catalogs and run comparison, plus an optional read-only MCP server.
 - `dash.environment(epoch_utc)` gives a run the date needed for its ground track, station passes and eclipses.
-- *Open in Vizard* prefers a Vizard built with the Mission View panels, if there is one in `~/VizardMissionView`
+- *Open in Vizard* prefers Vizard with Mission View, if it is in `~/VizardMissionView`
   ([vizard-mission-view](https://github.com/recepsuluker/vizard-mission-view)).
 - README: how the parts fit together, Mission View, pictures and video.
 - Links from the README on PyPI to files in the repository are rewritten to GitHub.
