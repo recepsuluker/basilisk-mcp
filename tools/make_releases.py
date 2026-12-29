@@ -1,7 +1,8 @@
 """Create the GitHub releases that CHANGELOG.md describes and GitHub does not have yet.
 
-Each dated version (``## 0.5.0 — 2026-11-29``) becomes a release with that section as its text, on the commit that
-added the heading. Existing releases are never changed. Without ``--publish`` it only prints what it would do.
+Each dated version (``## 0.5.0 — 2026-11-29``) becomes a release with that section as its text, on its tag or, without
+one, on the commit that added the heading. GitHub Actions may not tag a commit with other workflow files than ``main``
+has, so versions older than the last change to a workflow need their tag pushed first. Existing releases are never changed. Without ``--publish`` it only prints what it would do.
 Run by hand with .github/workflows/releases.yml; needs the ``gh`` command and the full git history.
 """
 
@@ -14,7 +15,10 @@ HEADING = re.compile(r"^## (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$", re.MULTILI
 
 
 def output(*command: str) -> str:
-    return subprocess.run(command, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode:
+        raise SystemExit(f"{' '.join(command[:4])} failed: {done.stderr.strip()}")
+    return done.stdout.strip()
 
 
 def versions(changelog: str) -> list[tuple[str, str, str]]:
@@ -37,16 +41,17 @@ def main() -> None:
     parser.add_argument("--publish", action="store_true", help="create the releases instead of listing them")
     publish = parser.parse_args().publish
     existing = set(output("gh", "api", "--paginate", "repos/{owner}/{repo}/releases", "--jq", ".[].tag_name").split())
+    tags = set(output("git", "tag").split())
     listed = versions(Path("CHANGELOG.md").read_text(encoding="utf-8"))
     for version, date, text in reversed(listed):
         tag = f"v{version}"
         if tag in existing:
             print(f"{tag}: already on GitHub")
             continue
-        commit = commit_of(version, date)
-        print(f"{tag}: {'creating' if publish else 'would create'} on {commit[:7]} ({date})")
+        commit = tag if tag in tags else commit_of(version, date)
+        print(f"{tag}: {'creating' if publish else 'would create'} on {commit if commit == tag else commit[:7]} ({date})")
         if publish:
-            output("gh", "release", "create", tag, "--target", commit, "--title", f"basilisk-mcp {version}",
+            output("gh", "release", "create", tag, *([] if commit == tag else ["--target", commit]), "--title", f"basilisk-mcp {version}",
                    "--notes", f"Version of {date}.\n\n{text}", f"--latest={str(version == listed[0][0]).lower()}")
 
 
