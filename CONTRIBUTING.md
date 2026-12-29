@@ -60,3 +60,12 @@ The project follows the spirit of Basilisk's own guidelines:
 git clone --depth 1 https://github.com/AVSLab/basilisk.git /tmp/basilisk
 python tools/generate_reference.py /tmp/basilisk
 ```
+
+## Releasing a version
+
+1. Set the version in `pyproject.toml` and `src/basilisk_mcp/__init__.py`, and give its section in `CHANGELOG.md` a date:
+   `## 0.8.0 — 2027-01-31`. Add a line to the version history in `README.md`.
+2. Push to `main` and wait for the checks.
+3. On GitHub open *Actions → Releases → Run workflow*. It creates the release with the text of the changelog. To see
+   what it would do, run `python tools/make_releases.py`.
+4. Build and upload to PyPI: `python -m build`, then `twine upload dist/*`.

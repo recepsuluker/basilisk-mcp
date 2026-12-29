@@ -40,11 +40,11 @@ plot, Vizard open on your screen, and, if you ask, the exact Python script it ra
 <a href="https://github.com/recepsuluker/vizard-mission-view">Vizard with Mission View</a>. <a href="https://github.com/recepsuluker/vizard-mission-view/blob/master/Documents/MissionView/mission-view.mp4">Watch the full video</a> (1 min).</sub></p>
 
 **Contents:** [Two ways to work](#two-ways-to-work) · [What you can ask](#what-you-can-ask) ·
-[Get started](#get-started-in-5-minutes) · [Dashboard](#dashboard) · [Delta-V budgets](#delta-v-budgets) ·
+[Get started](#get-started-in-5-minutes) · [Connect your AI assistant](#connect-your-ai-assistant) · [Dashboard](#dashboard) · [Delta-V budgets](#delta-v-budgets) ·
 [Vizard with Mission View](#vizard-with-mission-view) · [Orbit Review](#orbit-review) ·
 [One-click scenarios](#one-click-scenarios) · [What's inside](#whats-inside) ·
 [Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Troubleshooting](#troubleshooting) ·
-[Roadmap](#roadmap)
+[Version history](#version-history) · [Roadmap](#roadmap)
 
 ## How it fits together
 
@@ -66,7 +66,7 @@ works without Claude.
 | **You do** | describe the problem in plain language | edit a script, press **Run** |
 | **You get** | a validated scenario, results, plots, the exact script | console, figures, live plots, tunable parameters, delta-v budgets, a 3-D Earth view |
 | **Runs** | catalogued Basilisk modules assembled by Claude | any Basilisk Python script, including the 100+ official examples |
-| **Needs** | the Claude desktop app | only a browser |
+| **Needs** | the Claude desktop app, or [another assistant](#connect-your-ai-assistant) | only a browser |
 | **Start** | `basilisk-mcp install-claude` | `basilisk-mcp dashboard` |
 
 <p align="center">
@@ -140,7 +140,7 @@ basilisk-mcp install-claude --vizard-auto-open
 
 This adds the server to Claude Desktop's configuration, keeps your other servers and
 settings, and saves a backup. Then **quit Claude completely** (tray or menu-bar icon
-→ *Quit*) and start it again.
+→ *Quit*) and start it again. For ChatGPT, see [Connect your AI assistant](#connect-your-ai-assistant).
 
 **3. (Optional) Install Vizard for 3-D**
 
@@ -156,6 +156,53 @@ should see Claude call tools such as `list_templates` and `create_session`.
 
 Prefer Claude Code, a config file, or the HTTP transport? See
 [docs/connecting-claude.md](docs/connecting-claude.md).
+
+## Connect your AI assistant
+
+**No API key is needed.** You sign in to the assistant with your own account, and your plan's usage limits apply.
+basilisk-mcp runs on your computer and the assistant calls it from there.
+
+| What you use | AI account | API key |
+|---|---|---|
+| Chat in the **Claude** desktop app or Claude Code | your Claude account | no |
+| Chat in the **ChatGPT** desktop app or Codex | your ChatGPT account | no |
+| Dashboard, one-click scenarios, Vizard | none | no |
+| The optional Assistant in Orbit Review | none | your own OpenAI or Anthropic key |
+
+**Claude desktop app**
+
+```powershell
+basilisk-mcp install-claude
+```
+
+Quit Claude completely and start it again.
+
+**Claude Code**
+
+```powershell
+claude mcp add basilisk -- basilisk-mcp serve
+```
+
+**ChatGPT desktop app and Codex**
+
+```powershell
+codex mcp add basilisk -- basilisk-mcp serve
+```
+
+Without the `codex` command, open *Settings → MCP servers* in the ChatGPT desktop app, add a server of the type *STDIO*
+with the command `basilisk-mcp serve`, and restart the extension. The connection is tested with the Codex command line; the ChatGPT
+desktop app shares its configuration but has not been tested by us.
+
+Then ask in a new chat: *"List the Basilisk templates you can run."*
+
+**What the assistant sees.** Simulations run on your computer. The assistant receives your messages and the results it
+asks for, such as settling times or a plot, and its provider processes them under your account's terms. If your data
+must not leave your computer, use the dashboard: it needs no assistant.
+
+**The claude.ai and chatgpt.com websites cannot use it,** because they cannot reach a program on your computer. The
+Vizard download is only the 3-D viewer and does not connect to an assistant.
+
+Details and other clients: [docs/connecting-claude.md](docs/connecting-claude.md).
 
 ## Dashboard
 
@@ -352,6 +399,22 @@ More in [docs/connecting-claude.md](docs/connecting-claude.md#8-troubleshooting)
 ```bash
 pip install -e ".[dev]" && pytest
 ```
+
+## Version history
+
+| Version | Date | What it added |
+|---|---|---|
+| **0.7.0** | 27 Dec 2026 | delta-v budgets, Orbit Review, every run recorded for Vizard, support for Vizard with Mission View |
+| **0.6.0** | 13 Dec 2026 | the dashboard: edit, run and plot your own scripts; first release on PyPI |
+| **0.5.0** | 29 Nov 2026 | atmospheric drag, impulsive maneuvers, Hohmann planning |
+| **0.4.0** | 20 Nov 2026 | `install-claude`, guide for end users |
+| **0.3.0** | 20 Nov 2026 | one-click scenarios with `basilisk-mcp run` |
+| **0.2.1** | 20 Nov 2026 | fix: session tools work in Claude Desktop |
+| **0.2.0** | 19 Nov 2026 | 3-D playback in Vizard |
+| **0.1.0** | 19 Nov 2026 | first version: orbit and attitude simulations from a chat |
+
+Every change is in the [changelog](https://github.com/recepsuluker/basilisk-mcp/blob/main/CHANGELOG.md), and the code of
+each version is on the [releases page](https://github.com/recepsuluker/basilisk-mcp/releases).
 
 ## Roadmap
 

@@ -165,6 +165,25 @@ project. Using a bare `basilisk-mcp` command works when it is on everyone's `PAT
 
 Remove it with `claude mcp remove basilisk`.
 
+### ChatGPT desktop app and Codex
+
+Codex starts the server the same way:
+
+```bash
+codex mcp add basilisk -- basilisk-mcp serve
+codex mcp list
+```
+
+This writes to `~/.codex/config.toml`, which the ChatGPT desktop app on the same computer also reads. If `basilisk-mcp` is
+not found, use its full path. Long simulations may need more time than Codex allows for a tool by default:
+
+```toml
+[mcp_servers.basilisk]
+command = "basilisk-mcp"
+args = ["serve"]
+tool_timeout_sec = 600
+```
+
 ## 5. Local HTTP transport (optional)
 
 Use HTTP when you want one long-running server that several clients connect to by

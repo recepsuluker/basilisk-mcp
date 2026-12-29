@@ -1,0 +1,20 @@
+name: Releases
+
+# Started by hand: Actions → Releases → Run workflow. Creates the releases that CHANGELOG.md lists and GitHub lacks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  releases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Create missing releases
+        run: python3 tools/make_releases.py --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
